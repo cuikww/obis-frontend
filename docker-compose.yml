@@ -1,0 +1,18 @@
+services:
+  obis-frontend:
+    build:
+      context: .
+      args:
+        # PENTING: Gunakan domain publik agar bisa diakses dari browser luar
+        NEXT_PUBLIC_API_URL: http://lalobus.online:8080
+    container_name: obis-frontend-app
+    restart: always
+    ports:
+      - "3000:3000"
+    networks:
+      - obis-shared
+
+networks:
+  obis-shared:
+    external: true
+    name: obis-network      
