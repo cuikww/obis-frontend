@@ -5,7 +5,14 @@ import { busApi, Bus, BusType, Facility } from '@/features/admin-po/services/bus
 import { useAuthStore } from '@/features/auth/store/useAuthStore';
 import SeatLayoutEditor from '@/features/admin-po/components/SeatLayoutEditor';
 import BusImageManager from '@/features/admin-po/components/BusImageManager';
-import { Plus, Edit2, Trash2, Search, X, Loader2, Info, Bus as BusIcon, AlertTriangle, CheckCircle2, LayoutGrid, Settings2 } from 'lucide-react';
+import { Plus, Edit2, Trash2, X, Loader2, Bus as BusIcon, AlertTriangle, CheckCircle2, LayoutGrid, Settings2 } from 'lucide-react';
+
+// FIX: Fungsi untuk membuat grid kosong dengan TypeScript inference "as 'empty'"
+const generateEmptyGrid = (r: number, c: number) => {
+  return Array.from({ length: r }, () => 
+    Array.from({ length: c }, () => ({ type: 'empty' as 'empty', label: '' }))
+  );
+};
 
 export default function BusManagementPage() {
   const { user } = useAuthStore();
@@ -13,19 +20,18 @@ export default function BusManagementPage() {
   const [busTypes, setBusTypes] = useState<BusType[]>([]);
   const [facilities, setFacilities] = useState<Facility[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingBus, setEditingBus] = useState<Bus | null>(null);
 
-  // FIX: State activeBus dideklarasikan dengan benar
   const [activeBus, setActiveBus] = useState<Bus | null>(null);
   const [busImages, setBusImages] = useState<any[]>([]);
 
+  // State awal form
   const [formData, setFormData] = useState({
     name: "", capacity: 20, busTypeId: "", facilityIds: [] as string[],
-    seatLayout: { rows: 10, cols: 5, grid: [] as any[][] },
+    seatLayout: { rows: 10, cols: 5, grid: generateEmptyGrid(10, 5) },
     images: [] as any[]
   });
 
@@ -43,10 +49,11 @@ export default function BusManagementPage() {
     } finally { setLoading(false); }
   };
 
+  // FUNGSI BARU: Resize grid (Baris dan Kolom)
   const resizeGrid = (newRows: number, newCols: number) => {
     const currentGrid = formData.seatLayout.grid || [];
     const updatedGrid = Array.from({ length: newRows }, (_, r) => 
-      Array.from({ length: newCols }, (_, c) => currentGrid[r]?.[c] || { type: 'empty', label: '' })
+      Array.from({ length: newCols }, (_, c) => currentGrid[r]?.[c] || { type: 'empty' as 'empty', label: '' })
     );
     setFormData(prev => ({
       ...prev,
@@ -101,7 +108,7 @@ export default function BusManagementPage() {
     setFormData({
       name: bus.name, capacity: bus.capacity, busTypeId: bus.busType?.id || "",
       facilityIds: bus.facilities?.map(f => f.id) || [],
-      seatLayout: layout?.grid ? layout : { rows: 10, cols: 5, grid: [] },
+      seatLayout: layout?.grid ? layout : { rows: 10, cols: 5, grid: generateEmptyGrid(10, 5) },
       images: bus.images || []
     });
     setIsModalOpen(true);
@@ -127,31 +134,37 @@ export default function BusManagementPage() {
   return (
     <div className="p-10 flex gap-8 min-h-screen bg-[#F3F4F6] font-sans text-black">
       <div className="flex-1 space-y-6">
-<header className="flex justify-between items-end border-b-4 border-black pb-8 bg-white p-8 rounded-4xl shadow-sm">
-  <div>
-    <h2 className="text-4xl font-black uppercase italic tracking-tighter">Aset & Fasilitas</h2>
-    <div className="flex gap-4 mt-6">
-      {/* INACTIVE TABS */}
-      <Link href="/admin-po/assets/terminals" className="px-4 py-1 border-2 border-zinc-200 rounded-full text-[10px] font-black text-zinc-400 uppercase hover:border-black hover:text-black transition-all">
-        Terminals
-      </Link>
-      {/* ACTIVE TAB */}
-      <span className="px-4 py-1 border-2 border-yellow-400 bg-yellow-400 rounded-full text-[10px] font-black uppercase cursor-default shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-        Data Bus
-      </span>
-      {/* INACTIVE TABS */}
-      <Link href="/admin-po/assets/facilities" className="px-4 py-1 border-2 border-zinc-200 rounded-full text-[10px] font-black text-zinc-400 uppercase hover:border-black hover:text-black transition-all">
-        Fasilitas
-      </Link>
-    </div>
-  </div>
-  <button 
-    onClick={() => { setEditingBus(null); setBusImages([]); setIsModalOpen(true); }}
-    className="bg-black text-white px-8 py-4 rounded-2xl font-black uppercase italic flex items-center gap-2 hover:bg-yellow-400 hover:text-black transition-all shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] active:scale-95"
-  >
-    <Plus size={20} /> Registrasi Bus
-  </button>
-</header>
+        <header className="flex justify-between items-end border-b-4 border-black pb-8 bg-white p-8 rounded-4xl shadow-sm">
+          <div>
+            <h2 className="text-4xl font-black uppercase italic tracking-tighter">Aset & Fasilitas</h2>
+            <div className="flex gap-4 mt-6">
+              <Link href="/admin-po/assets/terminals" className="px-4 py-1 border-2 border-zinc-200 rounded-full text-[10px] font-black text-zinc-400 uppercase hover:border-black hover:text-black transition-all">
+                Terminals
+              </Link>
+              <span className="px-4 py-1 border-2 border-yellow-400 bg-yellow-400 rounded-full text-[10px] font-black uppercase cursor-default shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
+                Data Bus
+              </span>
+              <Link href="/admin-po/assets/facilities" className="px-4 py-1 border-2 border-zinc-200 rounded-full text-[10px] font-black text-zinc-400 uppercase hover:border-black hover:text-black transition-all">
+                Fasilitas
+              </Link>
+            </div>
+          </div>
+          <button 
+            onClick={() => { 
+              setEditingBus(null); 
+              setBusImages([]); 
+              setFormData({
+                name: "", capacity: 20, busTypeId: "", facilityIds: [],
+                seatLayout: { rows: 10, cols: 5, grid: generateEmptyGrid(10, 5) },
+                images: []
+              });
+              setIsModalOpen(true); 
+            }}
+            className="bg-black text-white px-8 py-4 rounded-2xl font-black uppercase italic flex items-center gap-2 hover:bg-yellow-400 hover:text-black transition-all shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] active:scale-95"
+          >
+            <Plus size={20} /> Registrasi Bus
+          </button>
+        </header>
 
         <div className="bg-white border-4 border-black rounded-4xl shadow-[12px_12px_0px_0px_rgba(0,0,0,1)] overflow-hidden">
           <table className="w-full text-left">
@@ -172,7 +185,7 @@ export default function BusManagementPage() {
                     <td className="p-6">
                       <div className="flex items-center gap-4">
                         <div className="w-20 h-12 bg-zinc-100 border-2 border-black rounded-lg overflow-hidden shrink-0 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-                          {frontImg ? <img src={frontImg} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center"><BusIcon size={16}/></div>}
+                          {frontImg ? <img src={frontImg} className="w-full h-full object-cover" alt="Bus" /> : <div className="w-full h-full flex items-center justify-center"><BusIcon size={16}/></div>}
                         </div>
                         <span className="font-black text-xs uppercase text-zinc-400">#{bus.id.split('-').pop()}</span>
                       </div>
@@ -225,8 +238,9 @@ export default function BusManagementPage() {
           <div className="bg-white border-4 border-black rounded-4xl w-full max-w-7xl shadow-[30px_30px_0px_0px_rgba(0,0,0,0.5)] my-auto overflow-hidden animate-in zoom-in duration-300">
             <header className="bg-yellow-400 p-8 border-b-4 border-black flex justify-between items-center">
               <h3 className="text-3xl font-black uppercase italic tracking-tighter underline">Layout Master: {formData.name || 'Unit Baru'}</h3>
-              <button onClick={() => setIsModalOpen(false)} className="bg-black text-white p-2 rounded-full hover:rotate-90 transition-all border-2 border-white"><X/></button>
+              <button type="button" onClick={() => setIsModalOpen(false)} className="bg-black text-white p-2 rounded-full hover:rotate-90 transition-all border-2 border-white"><X/></button>
             </header>
+            
             <form onSubmit={handleSubmit} className="p-10 grid grid-cols-1 lg:grid-cols-12 gap-10">
               <div className="lg:col-span-4 space-y-6">
                 <div className="bg-zinc-50 p-6 rounded-3xl border-4 border-black space-y-4">
@@ -247,12 +261,43 @@ export default function BusManagementPage() {
                    </div>
                 </div>
               </div>
+
               <div className="lg:col-span-8 space-y-8">
+                {/* FITUR BARU: CONTROL BARIS & KOLOM */}
+                <div className="bg-white border-4 border-black p-6 rounded-3xl flex flex-wrap md:flex-nowrap items-center gap-6 shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
+                  <div>
+                    <label className="block text-[10px] font-black uppercase text-zinc-500 mb-1">Jumlah Baris</label>
+                    <input
+                      type="number" min="1" max="25"
+                      className="w-24 p-3 border-2 border-black rounded-xl font-black text-center text-lg outline-none focus:bg-yellow-50 transition-all"
+                      value={formData.seatLayout.rows}
+                      onChange={(e) => resizeGrid(parseInt(e.target.value) || 1, formData.seatLayout.cols)}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-black uppercase text-zinc-500 mb-1">Jumlah Kolom</label>
+                    <input
+                      type="number" min="1" max="10"
+                      className="w-24 p-3 border-2 border-black rounded-xl font-black text-center text-lg outline-none focus:bg-yellow-50 transition-all"
+                      value={formData.seatLayout.cols}
+                      onChange={(e) => resizeGrid(formData.seatLayout.rows, parseInt(e.target.value) || 1)}
+                    />
+                  </div>
+                  <div className="flex-1 bg-yellow-50 border-2 border-yellow-400 p-4 rounded-xl">
+                    <p className="text-[10px] font-bold text-yellow-800 italic uppercase leading-tight">
+                      * Mengubah ukuran grid secara otomatis mempertahankan posisi kursi yang sudah Anda atur sebelumnya.
+                    </p>
+                  </div>
+                </div>
+
+                {/* SEAT EDITOR */}
                 <div className="bg-zinc-100 border-4 border-black rounded-4xl p-10 overflow-y-auto max-h-125 shadow-inner">
                   <SeatLayoutEditor layout={formData.seatLayout} onChange={(l: any) => setFormData({...formData, seatLayout: l})} />
                 </div>
+                
                 <BusImageManager images={busImages} onAdd={handleAddImage} onRemove={handleRemoveImage} />
               </div>
+
               <div className="lg:col-span-12 flex justify-end gap-6 pt-6 border-t-4 border-zinc-100">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="px-8 py-4 font-black uppercase text-xs text-zinc-400">Batal</button>
                 <button type="submit" disabled={!canSave || isSubmitting} className={`px-12 py-5 rounded-4xl font-black uppercase italic border-4 border-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] ${canSave ? 'bg-yellow-400 hover:bg-yellow-500' : 'bg-zinc-200 text-zinc-400 opacity-50 cursor-not-allowed'}`}>
@@ -260,6 +305,7 @@ export default function BusManagementPage() {
                 </button>
               </div>
             </form>
+
           </div>
         </div>
       )}

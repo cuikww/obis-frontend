@@ -20,7 +20,7 @@ export default function RegisterPage() {
       // Menggunakan endpoint /users/customer/register
       const response = await authApi.register(formData);
       alert(response.message || "Registrasi Berhasil!");
-      router.push("/login");
+      router.push(`/verify-otp?email=${encodeURIComponent(formData.email)}`);
     } catch (err: any) {
       const msg = err.response?.data?.message;
       setErrorMessage(Array.isArray(msg) ? msg[0] : msg || "Gagal mendaftar, coba lagi.");

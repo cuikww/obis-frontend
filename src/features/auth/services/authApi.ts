@@ -3,14 +3,25 @@ import { AuthResponse, User } from "../types";
 
 export const authApi = {
   login: async (credentials: any): Promise<AuthResponse> => {
-    // Pastikan ini sesuai dengan controller Auth kamu (biasanya /auth/login)
     const { data } = await api.post<AuthResponse>("/auth/login", credentials);
     return data;
   },
 
-  // Perbaikan Jalur: Ditambahkan /users di depan
+  // Registrasi Pelanggan Biasa
   register: async (userData: any): Promise<any> => {
     const { data } = await api.post("/users/customer/register", userData);
+    return data;
+  },
+
+  // Registrasi Admin PO
+  registerAdminPo: async (userData: any): Promise<any> => {
+    const { data } = await api.post("/users/admin-po/register", userData);
+    return data;
+  },
+
+  // Verifikasi OTP
+  verifyOtp: async (email: string, otp: string): Promise<any> => {
+    const { data } = await api.post("/auth/verify-otp", { email, otp });
     return data;
   },
 
