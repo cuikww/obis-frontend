@@ -1,3 +1,4 @@
+"use client";
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import Cookies from 'js-cookie';
@@ -15,27 +16,35 @@ export const useAuthStore = create<AuthState>()(
     (set) => ({
       user: null,
       token: null,
+      
       setAuth: (user, token) => {
+        // 1. Update state di Zustand
         set({ user, token });
-        // PENTING: Gunakan path: '/' agar cookie bisa diakses/dihapus dari mana saja
+
+        // 2. Simpan di Cookie agar bisa dibaca oleh Middleware (Server Side)
+        // Pastikan path: '/' agar cookie bisa diakses dari semua rute
         Cookies.set('token', token, { expires: 7, path: '/' });
-        Cookies.set('user_role', user.role, { expires: 7, path: '/' });
+        Cookies.set('user_role', user.role.toLowerCase(), { expires: 7, path: '/' });
       },
+
       logout: () => {
-        // 1. Bersihkan State
         set({ user: null, token: null });
         
-        // 2. Bersihkan Cookie dengan path eksplisit
+        // Bersihkan Cookie secara eksplisit
         Cookies.remove('token', { path: '/' });
         Cookies.remove('user_role', { path: '/' });
 
-        // 3. Paksa hapus dari localStorage
-        localStorage.removeItem('auth-storage');
-        
-        // 4. Clear persist storage (Zustand helper)
+        // Bersihkan Storage
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem('auth-storage');
+        }
         useAuthStore.persist.clearStorage();
       },
     }),
-    { name: 'auth-storage' }
+    { 
+      name: 'auth-storage',
+      // Opsional: menentukan apa saja yang disimpan di localStorage
+      partialize: (state) => ({ user: state.user, token: state.token }),
+    }
   )
 );

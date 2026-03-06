@@ -3,6 +3,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { tripApi } from '@/features/admin-po/services/tripApi';
 import { busApi } from '@/features/admin-po/services/busApi';
 import { terminalApi } from '@/features/admin-po/services/terminalApi';
+import { bookingApi } from '@/features/admin-po/services/bookingApi';
 import { 
   Calendar, Bus as BusIcon, Plus, Search, Printer, 
   Loader2, ArrowRight, User, Phone, Banknote, X, Filter, Edit2, Trash2, MapPin, Clock, Info, Ticket, RefreshCcw
@@ -17,6 +18,7 @@ export default function TicketManagementPage() {
   const [terminals, setTerminals] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   
+  // State Filter untuk Tab Jadwal & Manifes
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
 
@@ -33,10 +35,56 @@ export default function TicketManagementPage() {
     departureTime: '', arrivalTime: '', basePrice: 0
   });
 
+  // STATE OFFLINE BOOKING FORM (KASIR)
+  const [offlineForm, setOfflineForm] = useState({
+    tripId: '',
+    contactEmail: 'offline@walkin.com', 
+    contactPhone: '',
+    passengerName: '',
+    passengerAge: 25,
+    seatNumber: ''
+  });
+
+  const [offlineDateFilter, setOfflineDateFilter] = useState("");
+  const [offlineSearchFilter, setOfflineSearchFilter] = useState("");
+
+  // ✅ STATE BARU UNTUK VISUALISASI KURSI
+  const [offlineBookedSeats, setOfflineBookedSeats] = useState<string[]>([]);
+  const [offlineBusCapacity, setOfflineBusCapacity] = useState<number>(0);
+  const [isFetchingSeats, setIsFetchingSeats] = useState(false);
+
+  const [editTicketModal, setEditTicketModal] = useState<{isOpen: boolean, data: any}>({ isOpen: false, data: null });
+  const [ticketEditForm, setTicketEditForm] = useState({ passengerName: '', seatNumber: '' });
+
   useEffect(() => {
     setMounted(true);
     loadInitialData();
   }, []);
+
+  // ✅ EFEK BARU: Ambil kursi terisi setiap kali Trip dipilih di Kasir
+  useEffect(() => {
+    if (offlineForm.tripId) {
+      setIsFetchingSeats(true);
+      const selectedTrip = trips.find(t => t.id === offlineForm.tripId);
+      setOfflineBusCapacity(selectedTrip?.bus?.capacity || 40); // Default 40 jika tidak ada
+      
+      tripApi.getManifest(offlineForm.tripId).then(data => {
+        // Ambil array kursi yang sudah dipesan
+        const booked = data.passengers?.map((p: any) => p.seatNumber) 
+                    || data.passengerManifest?.map((p: any) => p.seatNumber) 
+                    || [];
+        setOfflineBookedSeats(booked);
+      }).catch(err => {
+        console.error("Gagal mengambil data kursi:", err);
+      }).finally(() => {
+        setIsFetchingSeats(false);
+      });
+    } else {
+      setOfflineBookedSeats([]);
+      setOfflineBusCapacity(0);
+      setOfflineForm(prev => ({ ...prev, seatNumber: '' }));
+    }
+  }, [offlineForm.tripId, trips]);
 
   const loadInitialData = async () => {
     try {
@@ -67,6 +115,31 @@ export default function TicketManagementPage() {
       .sort((a, b) => new Date(a.departureTime).getTime() - new Date(b.departureTime).getTime());
   }, [trips, searchTerm, statusFilter]);
 
+  const filteredOfflineTrips = useMemo(() => {
+    return trips.filter(trip => {
+      if (trip.status !== 'SCHEDULED') return false; 
+      
+      if (offlineDateFilter) {
+        const tripDate = format(new Date(trip.departureTime), 'yyyy-MM-dd');
+        if (tripDate !== offlineDateFilter) return false;
+      }
+
+      if (offlineSearchFilter) {
+        const searchLower = offlineSearchFilter.toLowerCase();
+        const origin = trip.originTerminal?.cityName?.toLowerCase() || "";
+        const dest = trip.destinationTerminal?.cityName?.toLowerCase() || "";
+        const bus = trip.bus?.name?.toLowerCase() || "";
+        
+        if (!origin.includes(searchLower) && !dest.includes(searchLower) && !bus.includes(searchLower)) {
+          return false;
+        }
+      }
+
+      return true;
+    }).sort((a, b) => new Date(a.departureTime).getTime() - new Date(b.departureTime).getTime());
+  }, [trips, offlineDateFilter, offlineSearchFilter]);
+
+
   const handleViewDetails = async (trip: any) => {
     setSelectedTripDetails(trip);
     setManifestLoading(true);
@@ -85,8 +158,6 @@ export default function TicketManagementPage() {
     try {
       setIsSubmitting(true);
       await tripApi.updateStatus(selectedTripDetails.id, newStatus);
-      
-      // Update state lokal agar UI berubah instan
       setSelectedTripDetails({ ...selectedTripDetails, status: newStatus });
       await loadInitialData();
     } catch (err: any) {
@@ -97,15 +168,12 @@ export default function TicketManagementPage() {
   };
 
   const handleDeleteTrip = async (id: string) => {
-    // Validasi Strict: Cek okupansi manifest sebelum hapus
-    const totalBooked = manifestData?.totalPassengers || 0;
-    
+    const totalBooked = manifestData?.totalPassengers || manifestData?.passengerManifest?.length || 0;
     if (totalBooked > 0) {
-      alert("⚠️ TINDAKAN DITOLAK: Tidak dapat menghapus jadwal yang sudah memiliki penumpang aktif. Harap lakukan pembatalan tiket atau refund terlebih dahulu.");
+      alert("⚠️ TINDAKAN DITOLAK: Tidak dapat menghapus jadwal yang sudah memiliki penumpang aktif.");
       return;
     }
-
-    if (confirm("Hapus jadwal perjalanan ini secara permanen? Data yang dihapus tidak dapat dipulihkan.")) {
+    if (confirm("Hapus jadwal perjalanan ini secara permanen?")) {
       try {
         await tripApi.delete(id);
         setSelectedTripDetails(null);
@@ -143,6 +211,158 @@ export default function TicketManagementPage() {
     }
   };
 
+  const handleOfflineSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!offlineForm.tripId) return alert("Silakan pilih Jadwal Trip terlebih dahulu.");
+    if (!offlineForm.seatNumber) return alert("Silakan pilih kursi penumpang pada denah.");
+
+    setIsSubmitting(true);
+    try {
+      const payload = {
+        tripId: offlineForm.tripId,
+        contactEmail: offlineForm.contactEmail,
+        contactPhone: offlineForm.contactPhone,
+        passengers: [{
+          name: offlineForm.passengerName,
+          age: offlineForm.passengerAge,
+          seatNumber: offlineForm.seatNumber
+        }]
+      };
+
+      await bookingApi.createOffline(payload);
+      alert("✅ Booking Kasir (Offline) berhasil dicetak!");
+      
+      // Update state kursi terisi agar tidak bisa di-klik lagi secara instan
+      setOfflineBookedSeats([...offlineBookedSeats, offlineForm.seatNumber]);
+      
+      setOfflineForm({ ...offlineForm, passengerName: '', seatNumber: '', contactPhone: '' });
+      
+      if (selectedTripDetails?.id === offlineForm.tripId) {
+        handleViewDetails(selectedTripDetails);
+      }
+    } catch (err: any) {
+      alert(err.response?.data?.message || "Gagal membuat booking offline. Cek kursi/data Anda.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDeleteTicket = async (ticketId: string) => {
+    if (confirm("Kosongkan kursi ini dari penumpang? (Aksi tidak dapat dibatalkan)")) {
+      try {
+        await bookingApi.deleteOfflineTicket(ticketId);
+        if (selectedTripDetails) handleViewDetails(selectedTripDetails);
+      } catch (err: any) {
+        alert(err.response?.data?.message || "Gagal menghapus tiket.");
+      }
+    }
+  };
+
+  const handleCancelBooking = async (bookingCode: string) => {
+    if (confirm(`Batalkan seluruh transaksi untuk kode booking: ${bookingCode}?`)) {
+      try {
+        await bookingApi.cancelBooking(bookingCode);
+        if (selectedTripDetails) handleViewDetails(selectedTripDetails);
+      } catch (err: any) {
+        alert(err.response?.data?.message || "Gagal membatalkan booking.");
+      }
+    }
+  };
+
+  const openEditTicket = (passenger: any) => {
+    setTicketEditForm({ passengerName: passenger.passengerName, seatNumber: passenger.seatNumber });
+    setEditTicketModal({ isOpen: true, data: passenger });
+  };
+
+  const handleUpdateTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    try {
+      await bookingApi.updateOfflineTicket(editTicketModal.data.ticketId, ticketEditForm);
+      setEditTicketModal({ isOpen: false, data: null });
+      if (selectedTripDetails) handleViewDetails(selectedTripDetails);
+    } catch (err: any) {
+      alert(err.response?.data?.message || "Gagal mengupdate data tiket.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // ✅ KOMPONEN PEMBANTU: RENDER SEAT MAP
+  const renderSeatMap = () => {
+    if (!offlineForm.tripId) {
+      return (
+        <div className="h-40 flex items-center justify-center border-4 border-dashed border-zinc-200 rounded-3xl bg-zinc-50">
+          <p className="text-xs font-black uppercase text-zinc-400 italic tracking-widest">Pilih Jadwal untuk melihat kursi</p>
+        </div>
+      );
+    }
+
+    if (isFetchingSeats) {
+      return (
+        <div className="h-40 flex items-center justify-center border-4 border-black rounded-3xl bg-zinc-50">
+          <Loader2 className="animate-spin text-black" size={24} />
+        </div>
+      );
+    }
+
+    // Generator Pola Kursi 2-2
+    const rows = Math.ceil(offlineBusCapacity / 4);
+    const seatMap = [];
+
+    for (let i = 1; i <= rows; i++) {
+      const rowSeats = ['A', 'B', 'C', 'D'].map(col => {
+        const seatNum = `${i}${col}`;
+        // Jangan render kursi jika melebihi kapasitas bus
+        if ((i - 1) * 4 + ['A', 'B', 'C', 'D'].indexOf(col) + 1 > offlineBusCapacity) return null;
+        
+        const isBooked = offlineBookedSeats.includes(seatNum);
+        const isSelected = offlineForm.seatNumber === seatNum;
+
+        return (
+          <button
+            key={seatNum}
+            type="button"
+            disabled={isBooked}
+            onClick={() => setOfflineForm({ ...offlineForm, seatNumber: seatNum })}
+            className={`w-12 h-12 rounded-xl font-black text-[10px] flex items-center justify-center border-2 transition-all ${
+              isBooked 
+                ? 'bg-zinc-200 border-zinc-300 text-zinc-400 cursor-not-allowed' // Kursi terisi (Abu-abu)
+                : isSelected 
+                  ? 'bg-yellow-400 border-black text-black shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] -translate-y-1' // Terpilih (Kuning Timbul)
+                  : 'bg-white border-black text-black hover:bg-yellow-100 hover:-translate-y-0.5 shadow-sm' // Kosong (Putih)
+            }`}
+            title={isBooked ? 'Sudah Dipesan' : 'Tersedia'}
+          >
+            {seatNum}
+          </button>
+        );
+      });
+
+      seatMap.push(
+        <div key={i} className="flex justify-center items-center gap-2 mb-3">
+          {rowSeats[0]}
+          {rowSeats[1]}
+          <div className="w-8"></div> {/* Lorong (Aisle) Jalan */}
+          {rowSeats[2]}
+          {rowSeats[3]}
+        </div>
+      );
+    }
+
+    return (
+      <div className="p-6 bg-zinc-50 border-4 border-black rounded-3xl max-h-80 overflow-y-auto custom-scrollbar relative">
+        {/* Setir Sopir (Visuals) */}
+        <div className="flex justify-end mb-6 border-b-4 border-zinc-200 pb-4">
+           <div className="w-12 h-12 rounded-full border-4 border-zinc-300 flex items-center justify-center">
+             <div className="w-2 h-6 bg-zinc-300 rotate-45"></div>
+           </div>
+        </div>
+        {seatMap}
+      </div>
+    );
+  };
+
   if (!mounted) return null;
 
   return (
@@ -159,11 +379,12 @@ export default function TicketManagementPage() {
       <header className="border-b-4 border-black pb-6 print:hidden">
         <h2 className="text-4xl font-black uppercase italic tracking-tighter">Jadwal & Tiket</h2>
         <div className="flex gap-8 mt-6">
-          <button onClick={() => setActiveTab('schedule')} className={`pb-2 text-sm font-black uppercase tracking-widest border-b-4 transition-all ${activeTab === 'schedule' ? 'border-black text-black' : 'border-transparent text-zinc-400'}`}>Jadwal Trip</button>
-          <button onClick={() => setActiveTab('offline')} className={`pb-2 text-sm font-black uppercase tracking-widest border-b-4 transition-all ${activeTab === 'offline' ? 'border-black text-black' : 'border-transparent text-zinc-400'}`}>Booking Offline (Loket)</button>
+          <button onClick={() => setActiveTab('schedule')} className={`pb-2 text-sm font-black uppercase tracking-widest border-b-4 transition-all ${activeTab === 'schedule' ? 'border-black text-black' : 'border-transparent text-zinc-400'}`}>Jadwal & Manifes</button>
+          <button onClick={() => setActiveTab('offline')} className={`pb-2 text-sm font-black uppercase tracking-widest border-b-4 transition-all ${activeTab === 'offline' ? 'border-black text-black' : 'border-transparent text-zinc-400'}`}>Booking Offline (Kasir)</button>
         </div>
       </header>
 
+      {/* TAB 1: JADWAL & MANIFES */}
       {activeTab === 'schedule' ? (
         <main className="space-y-6 animate-in fade-in duration-500">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4 print:hidden">
@@ -173,7 +394,7 @@ export default function TicketManagementPage() {
             </div>
             <div className="md:col-span-3 relative">
               <Filter className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400" size={18} />
-              <select className="w-full pl-12 pr-4 py-4 bg-white border-4 border-black rounded-2xl font-black uppercase text-xs appearance-none" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <select className="w-full pl-12 pr-4 py-4 bg-white border-4 border-black rounded-2xl font-black uppercase text-xs appearance-none cursor-pointer" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                 <option value="ALL">Semua Status</option>
                 <option value="SCHEDULED">Scheduled</option>
                 <option value="DEPARTED">Departed</option>
@@ -245,7 +466,6 @@ export default function TicketManagementPage() {
                     <div className="py-20 text-center animate-pulse font-black text-zinc-300 uppercase">Memuat Data...</div>
                   ) : (
                     <div className="space-y-6">
-                      {/* STATUS CONTROL SECTION */}
                       <div className="bg-zinc-50 border-4 border-black p-5 rounded-3xl no-print">
                         <p className="text-[10px] font-black uppercase text-zinc-400 mb-3 flex items-center gap-2"><RefreshCcw size={12}/> Kontrol Status Perjalanan</p>
                         <div className="grid grid-cols-2 gap-2">
@@ -264,7 +484,6 @@ export default function TicketManagementPage() {
                         </div>
                       </div>
 
-                      {/* TRIP INFORMATION CARD */}
                       <div className="p-6 bg-zinc-900 text-white rounded-3xl border-2 border-black space-y-5">
                         <div className="flex justify-between items-center">
                           <h4 className="text-xl font-black uppercase italic leading-none">{selectedTripDetails.bus?.name}</h4>
@@ -278,7 +497,7 @@ export default function TicketManagementPage() {
                           </div>
                           <div>
                             <p className="text-[8px] font-black uppercase text-zinc-500">Okupansi</p>
-                            <p className="text-sm font-black text-yellow-400 italic tracking-tighter">{manifestData?.totalPassengers || 0} / {selectedTripDetails.bus?.capacity} Penumpang</p>
+                            <p className="text-sm font-black text-yellow-400 italic tracking-tighter">{(manifestData?.totalPassengers || manifestData?.passengerManifest?.length) || 0} / {selectedTripDetails.bus?.capacity} Penumpang</p>
                           </div>
                         </div>
 
@@ -300,18 +519,30 @@ export default function TicketManagementPage() {
                         </div>
                       </div>
 
-                      {/* PASSENGER LIST */}
                       <div className="space-y-3">
                         <p className="text-[10px] font-black uppercase border-b-2 border-black pb-1">Daftar Penumpang Manifes</p>
                         <div className="max-h-52 overflow-y-auto space-y-2 pr-2 custom-scrollbar print:max-h-none">
                           {manifestData?.passengerManifest?.map((p: any, idx: number) => (
-                            <div key={idx} className="p-4 bg-zinc-50 border-2 border-black rounded-xl flex justify-between items-center group">
+                            <div key={idx} className="p-3 bg-zinc-50 border-2 border-black rounded-xl flex justify-between items-center group relative overflow-hidden">
                               <div>
-                                <p className="text-[10px] font-black uppercase">{p.passengerName || "Offline Customer"}</p>
+                                <p className="text-xs font-black uppercase">{p.passengerName || "Offline Customer"}</p>
                                 <p className="text-[8px] font-bold text-zinc-400 uppercase tracking-widest mt-1">Code: {p.bookingCode}</p>
                               </div>
-                              <div className="w-10 h-10 bg-yellow-400 border-2 border-black rounded-lg flex items-center justify-center font-black text-xs shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-                                {p.seatNumber}
+                              <div className="flex items-center gap-2">
+                                <div className="w-8 h-8 bg-yellow-400 border-2 border-black rounded-lg flex items-center justify-center font-black text-xs shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
+                                  {p.seatNumber}
+                                </div>
+                                <div className="hidden group-hover:flex items-center gap-1 absolute right-2 bg-white/90 p-1 rounded-md border border-black shadow-md no-print">
+                                  <button onClick={() => openEditTicket(p)} className="p-1.5 text-blue-600 hover:bg-blue-100 rounded" title="Edit Kursi / Nama">
+                                    <Edit2 size={12} />
+                                  </button>
+                                  <button onClick={() => handleDeleteTicket(p.ticketId)} className="p-1.5 text-red-500 hover:bg-red-100 rounded" title="Kosongkan Kursi">
+                                    <Trash2 size={12} />
+                                  </button>
+                                  <button onClick={() => handleCancelBooking(p.bookingCode)} className="p-1.5 text-red-700 hover:bg-red-100 rounded border-l border-zinc-200 ml-1 pl-2" title="Batalkan 1 Transaksi/Booking ini">
+                                    <X size={12} />
+                                  </button>
+                                </div>
                               </div>
                             </div>
                           ))}
@@ -339,16 +570,159 @@ export default function TicketManagementPage() {
             )}
           </div>
         </main>
+
       ) : (
-        <section className="flex items-center justify-center h-96 bg-zinc-50 border-4 border-black border-dashed rounded-4xl print:hidden">
-           <div className="text-center space-y-4">
-              <Ticket size={48} className="mx-auto text-zinc-200" />
-              <p className="font-black uppercase italic text-zinc-300 text-2xl tracking-[0.5em]">POS System Ready</p>
-           </div>
+
+        // ====================================================
+        // TAB 2: OFFLINE BOOKING (KASIR DENGAN SEAT MAP VISUAL)
+        // ====================================================
+        <section className="animate-in fade-in duration-500">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <div className="lg:col-span-8 bg-white border-4 border-black rounded-4xl p-8 md:p-10 shadow-[12px_12px_0px_0px_rgba(0,0,0,1)]">
+              <div className="mb-8 border-b-4 border-black pb-6 flex justify-between items-center">
+                <div>
+                  <h3 className="text-4xl font-black uppercase italic tracking-tighter flex items-center gap-3">
+                    Aplikasi Kasir <Banknote size={32} className="text-green-500" />
+                  </h3>
+                  <p className="text-xs font-bold text-zinc-500 uppercase tracking-widest mt-2">Daftarkan penumpang walk-in</p>
+                </div>
+              </div>
+
+              <form onSubmit={handleOfflineSubmit} className="space-y-8">
+                {/* 1. Pilih Jadwal */}
+                <div className="space-y-3 p-6 rounded-3xl border-4 border-black bg-zinc-50">
+                  <label className="text-[10px] font-black uppercase text-zinc-400 tracking-[0.2em] ml-1">1. Cari & Pilih Jadwal</label>
+                  <div className="flex flex-col md:flex-row gap-4 mb-4">
+                    <div className="relative flex-1">
+                      <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400" size={18} />
+                      <input 
+                        type="date" 
+                        value={offlineDateFilter} 
+                        onChange={(e) => setOfflineDateFilter(e.target.value)}
+                        className="w-full pl-12 pr-4 py-3 border-2 border-black rounded-xl font-bold text-sm outline-none focus:border-yellow-400 uppercase bg-white"
+                      />
+                    </div>
+                    <div className="relative flex-1">
+                      <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400" size={18} />
+                      <input 
+                        type="text" 
+                        placeholder="Kota / Armada..." 
+                        value={offlineSearchFilter} 
+                        onChange={(e) => setOfflineSearchFilter(e.target.value)}
+                        className="w-full pl-12 pr-4 py-3 border-2 border-black rounded-xl font-bold text-sm outline-none focus:border-yellow-400 bg-white"
+                      />
+                    </div>
+                    {(offlineDateFilter || offlineSearchFilter) && (
+                      <button type="button" onClick={() => { setOfflineDateFilter(""); setOfflineSearchFilter(""); }} className="px-4 border-2 border-black rounded-xl font-black text-[10px] uppercase hover:bg-black hover:text-white transition-all bg-white">
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                  <select 
+                    required 
+                    value={offlineForm.tripId} 
+                    onChange={e => setOfflineForm({...offlineForm, tripId: e.target.value})}
+                    className="w-full p-4 border-4 border-black rounded-2xl font-bold bg-white outline-none text-sm cursor-pointer hover:bg-yellow-50 shadow-[4px_4px_0px_0px_rgba(0,0,0,0.1)]"
+                  >
+                    <option value="">-- Pilih Trip dari hasil pencarian --</option>
+                    {filteredOfflineTrips.map(trip => (
+                      <option key={trip.id} value={trip.id}>
+                        [{format(new Date(trip.departureTime), 'dd/MM HH:mm')}] {trip.bus?.name} ({trip.originTerminal?.cityName.split(' ')[1]} - {trip.destinationTerminal?.cityName.split(' ')[1]}) : Rp{trip.basePrice.toLocaleString('id-ID')}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* 2. Visual Seat Map & Form Penumpang */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+                   {/* Seat Map */}
+                   <div className="space-y-3">
+                      <label className="text-[10px] font-black uppercase text-zinc-400 tracking-[0.2em] ml-1 flex justify-between">
+                        <span>2. Pilih Kursi</span>
+                        <span className="text-yellow-500">
+                          {offlineBookedSeats.length} / {offlineBusCapacity || '-'} Terisi
+                        </span>
+                      </label>
+                      {renderSeatMap()}
+                   </div>
+
+                   {/* Data Penumpang */}
+                   <div className="space-y-3">
+                      <label className="text-[10px] font-black uppercase text-zinc-400 tracking-[0.2em] ml-1">3. Identitas Penumpang</label>
+                      <div className="p-6 border-4 border-black rounded-3xl bg-white space-y-4 shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
+                        <div className="space-y-2">
+                          <p className="text-[10px] font-black uppercase text-zinc-500">Nama Penumpang</p>
+                          <input 
+                            required type="text" placeholder="Nama Lengkap" 
+                            value={offlineForm.passengerName}
+                            onChange={e => setOfflineForm({...offlineForm, passengerName: e.target.value})}
+                            className="w-full p-3 border-2 border-black rounded-xl font-bold text-sm outline-none focus:bg-yellow-50"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <p className="text-[10px] font-black uppercase text-zinc-500">No. Kontak (HP/WA)</p>
+                          <input 
+                            required type="text" placeholder="0812..." 
+                            value={offlineForm.contactPhone}
+                            onChange={e => setOfflineForm({...offlineForm, contactPhone: e.target.value})}
+                            className="w-full p-3 border-2 border-black rounded-xl font-bold text-sm outline-none focus:bg-yellow-50"
+                          />
+                        </div>
+
+                        <div className="p-4 bg-zinc-100 border-2 border-dashed border-zinc-300 rounded-xl flex justify-between items-center">
+                           <span className="text-[10px] font-black uppercase text-zinc-500">Kursi Dipilih:</span>
+                           <span className={`text-xl font-black ${offlineForm.seatNumber ? 'text-blue-600' : 'text-red-500'}`}>
+                             {offlineForm.seatNumber || 'BELUM DIPILIH'}
+                           </span>
+                        </div>
+                      </div>
+                   </div>
+                </div>
+
+                <div className="flex justify-end pt-4 border-t-4 border-black">
+                  <button 
+                    type="submit" 
+                    disabled={isSubmitting || filteredOfflineTrips.length === 0 || !offlineForm.seatNumber} 
+                    className="w-full md:w-auto bg-black text-white px-12 py-5 rounded-2xl font-black uppercase italic shadow-[8px_8px_0px_0px_rgba(250,204,21,1)] hover:bg-yellow-400 hover:text-black transition-all active:translate-y-1 active:shadow-none flex items-center justify-center gap-3 disabled:opacity-50"
+                  >
+                    {isSubmitting ? <Loader2 className="animate-spin" /> : <Ticket size={24} />} CETAK TIKET
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            {/* Panel Bantuan Samping */}
+            <div className="lg:col-span-4">
+              <div className="bg-yellow-50 border-4 border-black rounded-4xl p-8 shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] sticky top-10">
+                 <h4 className="font-black uppercase italic border-b-2 border-black pb-2 mb-4 flex items-center gap-2"><Info size={16}/> Cara Input Kasir</h4>
+                 <ul className="text-xs font-bold text-zinc-700 space-y-4">
+                    <li className="flex items-start gap-2">
+                       <span className="bg-black text-white w-4 h-4 flex items-center justify-center rounded text-[8px] shrink-0 mt-0.5">1</span>
+                       Pilih jadwal rute menggunakan filter tanggal/nama kota.
+                    </li>
+                    <li className="flex items-start gap-2">
+                       <span className="bg-black text-white w-4 h-4 flex items-center justify-center rounded text-[8px] shrink-0 mt-0.5">2</span>
+                       Klik pada <strong className="bg-white border px-1">Kursi Putih</strong> di visual map. Kursi Abu-abu sudah terisi.
+                    </li>
+                    <li className="flex items-start gap-2">
+                       <span className="bg-black text-white w-4 h-4 flex items-center justify-center rounded text-[8px] shrink-0 mt-0.5">3</span>
+                       Isi nama dan No WhatsApp (opsional e-ticket akan terkirim).
+                    </li>
+                 </ul>
+                 <div className="mt-8 pt-4 border-t-2 border-black/10">
+                   <p className="text-[10px] font-black uppercase text-zinc-400 mb-2">Keterangan Warna Kursi:</p>
+                   <div className="flex gap-2 text-[10px] font-bold items-center"><div className="w-3 h-3 bg-white border border-black"></div> Tersedia</div>
+                   <div className="flex gap-2 text-[10px] font-bold items-center mt-1"><div className="w-3 h-3 bg-zinc-300 border border-zinc-400"></div> Terisi</div>
+                   <div className="flex gap-2 text-[10px] font-bold items-center mt-1"><div className="w-3 h-3 bg-yellow-400 border border-black"></div> Pilihan Anda</div>
+                 </div>
+              </div>
+            </div>
+          </div>
         </section>
       )}
 
-      {/* MODAL FORM (Create & Edit) */}
+      {/* MODAL FORM TRIP (CREATE & EDIT TRIP) */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/95 z-200 flex items-center justify-center p-6 overflow-y-auto print:hidden font-sans text-black">
           <div className="bg-white border-4 border-black rounded-4xl w-full max-w-4xl shadow-[30px_30px_0px_0px_rgba(0,0,0,0.5)] my-auto overflow-hidden animate-in zoom-in duration-300">
@@ -399,6 +773,42 @@ export default function TicketManagementPage() {
           </div>
         </div>
       )}
+
+      {/* MODAL EDIT TIKET PENUMPANG */}
+      {editTicketModal.isOpen && (
+        <div className="fixed inset-0 bg-black/80 z-300 flex items-center justify-center p-6 print:hidden font-sans">
+          <div className="bg-white border-4 border-black rounded-3xl w-full max-w-md p-8 shadow-[12px_12px_0px_0px_rgba(0,0,0,1)] animate-in zoom-in-95">
+            <h3 className="text-2xl font-black uppercase italic tracking-tighter mb-6 border-b-4 border-black pb-2">Ubah Data Tiket</h3>
+            <form onSubmit={handleUpdateTicket} className="space-y-4">
+               <div>
+                  <label className="text-[10px] font-black uppercase text-zinc-500">Nama Penumpang</label>
+                  <input 
+                    required type="text" 
+                    value={ticketEditForm.passengerName} 
+                    onChange={e => setTicketEditForm({...ticketEditForm, passengerName: e.target.value})}
+                    className="w-full mt-1 p-4 border-2 border-black rounded-xl font-bold outline-none bg-zinc-50 focus:bg-white"
+                  />
+               </div>
+               <div>
+                  <label className="text-[10px] font-black uppercase text-zinc-500">Nomor Kursi Baru</label>
+                  <input 
+                    required type="text" 
+                    value={ticketEditForm.seatNumber} 
+                    onChange={e => setTicketEditForm({...ticketEditForm, seatNumber: e.target.value.toUpperCase()})}
+                    className="w-full mt-1 p-4 border-2 border-black rounded-xl font-black uppercase text-blue-600 outline-none bg-zinc-50 focus:bg-white"
+                  />
+               </div>
+               <div className="flex justify-end gap-4 pt-6 border-t-2 border-zinc-100">
+                 <button type="button" onClick={() => setEditTicketModal({isOpen: false, data: null})} className="font-bold text-xs uppercase text-zinc-400 hover:text-black">Batal</button>
+                 <button type="submit" disabled={isSubmitting} className="bg-black text-white px-6 py-3 rounded-xl font-black uppercase flex items-center gap-2 hover:bg-yellow-400 hover:text-black shadow-[4px_4px_0px_0px_rgba(0,0,0,0.2)]">
+                   {isSubmitting ? <Loader2 className="animate-spin" size={16} /> : 'Simpan'}
+                 </button>
+               </div>
+            </form>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

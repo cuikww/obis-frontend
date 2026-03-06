@@ -9,8 +9,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      {/* Tambahkan suppressHydrationWarning di tag body */}
+    <html lang="id" suppressHydrationWarning>
       <body 
         className={inter.className} 
         suppressHydrationWarning={true}

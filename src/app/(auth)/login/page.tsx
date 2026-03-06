@@ -6,7 +6,7 @@ import { useAuthStore } from "@/features/auth/store/useAuthStore";
 import { api } from "@/lib/axios";
 import { jwtDecode } from "jwt-decode";
 import { AuthLayout } from "@/features/auth/components/AuthLayout";
-import Link from "next/link"; // Pastikan ini diimpor
+import Link from "next/link";
 import { User } from "@/features/auth/types";
 
 export default function LoginPage() {
@@ -22,11 +22,11 @@ export default function LoginPage() {
     setErrorMessage(null);
 
     try {
-      // 1. Login & Dapatkan Token
+      // 1. Hit API Backend
       const res = await authApi.login(formData);
       const token = res.access_token;
 
-      // 2. Set Header Axios
+      // 2. Pasang Header Axios
       api.defaults.headers.Authorization = `Bearer ${token}`;
 
       // 3. Ambil Profile Lengkap
@@ -34,59 +34,56 @@ export default function LoginPage() {
       const profileData = profileRes.data || profileRes;
       const decoded: any = jwtDecode(token);
 
-      // 4. Konstruksi User Data (Normalisasi role ke lowercase)
+      // 4. Mapping Data User
       const userData: User = {
         id: profileData?.id || decoded.sub,
         email: profileData?.email || decoded.email || "",
-        role: (profileData?.role || decoded.role)?.toLowerCase(),
+        role: (profileData?.role || decoded.role || "customer").toLowerCase(),
         name: profileData?.name || profileData?.email?.split('@')[0] || "User",
         poBusId: profileData?.poBus?.id || null
       };
 
-      // 5. Simpan ke Zustand & Cookies
-      setAuth(userData, token);
+      // 5. Simpan ke Store & Cookie (Menjalankan fungsi di useAuthStore)
+      await setAuth(userData, token);
 
-      // 6. LOGIKA REDIRECT BERBASIS ROLE (FIXED)
-      let targetPath = "/"; // Default untuk customer
-
-      if (userData.role === 'super-admin') {
-        targetPath = "/admin-super/dashboard";
-      } else if (userData.role === 'admin-po') {
-        targetPath = "/admin-po/dashboard";
-      } else {
-        targetPath = "/"; // Customer diarahkan ke Landing Page/Home
-      }
+      // 6. Redirect Paksa
+      // Menggunakan router.refresh + router.push untuk memastikan Middleware membaca cookie terbaru
+      router.refresh();
+      
+      let targetPath = "/";
+      if (userData.role === 'super-admin') targetPath = "/admin-super/dashboard";
+      else if (userData.role === 'admin-po') targetPath = "/admin-po/dashboard";
 
       router.replace(targetPath);
-      router.refresh();
 
     } catch (err: any) {
-      setErrorMessage(err.response?.data?.message || "Gagal memproses data masuk. Periksa kembali email dan password Anda.");
+      console.error("Login Gagal:", err);
+      setErrorMessage(err.response?.data?.message || "Email atau password tidak sesuai.");
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <AuthLayout title="Masuk Akun" subtitle="Partner Perjalanan Terbaik Anda.">
+    <AuthLayout title="Masuk Akun" subtitle="Lanjutkan akses ke panel LaloBus.">
       <form onSubmit={handleLogin} className="space-y-6">
         {errorMessage && (
-          <div className="bg-red-50 border-l-4 border-red-600 p-4 rounded-xl mb-4">
-            <p className="text-red-600 text-xs font-black uppercase tracking-tight">⚠️ {errorMessage}</p>
+          <div className="bg-red-50 border-2 border-red-600 p-4 rounded-xl mb-4">
+            <p className="text-red-600 text-[10px] font-black uppercase">⚠️ {errorMessage}</p>
           </div>
         )}
         
         <div>
-          <label className="block text-[10px] font-black uppercase mb-1.5 text-gray-400 tracking-wider">Email</label>
+          <label className="block text-[10px] font-black uppercase mb-1.5 text-zinc-400">Email</label>
           <input 
-            type="email" required placeholder="nama@email.com"
+            type="email" required placeholder="admin@email.com"
             className="w-full px-5 py-4 rounded-2xl border-2 border-zinc-100 bg-zinc-50 text-black focus:border-black focus:bg-white transition-all outline-none font-bold"
             onChange={(e) => setFormData({...formData, email: e.target.value})}
           />
         </div>
         
         <div>
-          <label className="block text-[10px] font-black uppercase mb-1.5 text-gray-400 tracking-wider">Password</label>
+          <label className="block text-[10px] font-black uppercase mb-1.5 text-zinc-400">Password</label>
           <input 
             type="password" required placeholder="********"
             className="w-full px-5 py-4 rounded-2xl border-2 border-zinc-100 bg-zinc-50 text-black focus:border-black focus:bg-white transition-all outline-none font-bold"
@@ -94,23 +91,13 @@ export default function LoginPage() {
           />
         </div>
         
-        <button type="submit" disabled={isLoading} className="w-full bg-black text-white font-black py-4 mt-2 rounded-2xl hover:bg-yellow-400 hover:text-black transition-all shadow-[4px_4px_0px_0px_rgba(0,0,0,0.2)] uppercase tracking-widest active:translate-y-1 active:shadow-none disabled:opacity-50">
-          {isLoading ? "MEMPROSES..." : "MASUK KE LALOBUS"}
+        <button 
+          type="submit" 
+          disabled={isLoading} 
+          className="w-full bg-black text-white font-black py-4 mt-2 rounded-2xl hover:bg-yellow-400 hover:text-black transition-all shadow-[4px_4px_0px_0px_rgba(0,0,0,0.2)] uppercase active:translate-y-1"
+        >
+          {isLoading ? "LOADING..." : "MASUK KE DASHBOARD"}
         </button>
-
-        {/* PENAMBAHAN TAUTAN REGISTRASI */}
-        <div className="flex flex-col items-center gap-2 mt-8 pt-6 border-t-2 border-zinc-100">
-          <p className="text-sm text-zinc-500 font-bold">
-            Belum punya akun penumpang? <Link href="/register" className="text-black underline decoration-2 hover:text-yellow-500 transition-colors">Daftar di sini</Link>
-          </p>
-          <p className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider mt-2">
-            Atau
-          </p>
-          <Link href="/register/admin-po" className="text-xs text-zinc-500 font-bold hover:text-black transition-colors">
-            Aktivasi Akun Admin PO
-          </Link>
-        </div>
-
       </form>
     </AuthLayout>
   );

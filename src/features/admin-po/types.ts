@@ -6,6 +6,7 @@ export interface UpdatePORequest {
   contactNumber: string;
   description: string;
   email: string; // Pastikan ini ada dan wajib
+  logoUrl?: string;
 }
 
 export interface POBus extends UpdatePORequest {

@@ -4,6 +4,7 @@ export interface User {
   role: string;
   name: string;
   poBusId?: string;
+  phone?: string;
 }
 
 export interface AuthResponse {
