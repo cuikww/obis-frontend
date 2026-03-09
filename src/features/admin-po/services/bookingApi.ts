@@ -16,5 +16,14 @@ export const bookingApi = {
   cancelBooking: async (bookingCode: string) => {
     const { data } = await api.post(`/bookings/cancel/${bookingCode}`);
     return data;
+  },
+
+  processRefund: async (bookingCode: string, payload: { 
+    decision: 'APPROVE' | 'REJECT', 
+    rejectionReason?: string,
+    proofUrl?: string // Tambahkan field ini
+  }) => {
+    const { data } = await api.post(`/bookings/refund-process/${bookingCode}`, payload);
+    return data;
   }
 };

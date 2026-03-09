@@ -23,5 +23,25 @@ export const customerApi = {
   getOrderHistory: async () => {
     const { data } = await api.get('/bookings/history');
     return data;
+  },
+
+  getReviews: async (poBusId: string) => {
+    const { data } = await api.get(`/reviews?poBusId=${poBusId}`);
+    return data;
+  },
+
+  createReview: async (payload: { poBusId: string, rating: number, comment: string }) => {
+    const { data } = await api.post('/reviews', payload);
+    return data;
+  },
+  // Mengambil detail satu booking
+  getBooking: async (bookingCode: string) => {
+    const { data } = await api.get(`/bookings/${bookingCode}`);
+    return data;
+  },
+  // Mengajukan refund
+  requestRefund: async (bookingCode: string, reason: string) => {
+    const { data } = await api.post(`/bookings/refund-request/${bookingCode}`, { reason });
+    return data;
   }
 };

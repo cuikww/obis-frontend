@@ -5,7 +5,7 @@ import { busApi, Bus, BusType, Facility } from '@/features/admin-po/services/bus
 import { useAuthStore } from '@/features/auth/store/useAuthStore';
 import SeatLayoutEditor from '@/features/admin-po/components/SeatLayoutEditor';
 import BusImageManager from '@/features/admin-po/components/BusImageManager';
-import { Plus, Edit2, Trash2, X, Loader2, Bus as BusIcon, AlertTriangle, CheckCircle2, LayoutGrid, Settings2 } from 'lucide-react';
+import { Plus, Edit2, Trash2, X, Loader2, Bus as BusIcon, AlertTriangle, CheckCircle2, LayoutGrid, Settings2, Star } from 'lucide-react';
 
 // FIX: Fungsi untuk membuat grid kosong dengan TypeScript inference "as 'empty'"
 const generateEmptyGrid = (r: number, c: number) => {
@@ -243,23 +243,70 @@ export default function BusManagementPage() {
             
             <form onSubmit={handleSubmit} className="p-10 grid grid-cols-1 lg:grid-cols-12 gap-10">
               <div className="lg:col-span-4 space-y-6">
+                
+                {/* BLOK 1: KONFIGURASI UNIT (Nama, Tipe, Kapasitas) */}
                 <div className="bg-zinc-50 p-6 rounded-3xl border-4 border-black space-y-4">
                    <h4 className="font-black uppercase text-xs flex items-center gap-2 underline decoration-yellow-400"><Settings2 size={14}/> Konfigurasi Unit</h4>
-                   <input required className="w-full p-4 border-2 border-black rounded-xl font-bold" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} placeholder="Nama Bus" />
+                   <input required className="w-full p-4 border-2 border-black rounded-xl font-bold outline-none focus:bg-white" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} placeholder="Nama Bus (Cth: Sinar Jaya 01)" />
+                   
                    <div className="grid grid-cols-2 gap-4">
-                      <select required className="w-full p-4 border-2 border-black rounded-xl font-bold bg-white" value={formData.busTypeId} onChange={e => setFormData({...formData, busTypeId: e.target.value})}>
-                        <option value="">Tipe</option>
+                      <select required className="w-full p-4 border-2 border-black rounded-xl font-bold bg-white outline-none cursor-pointer focus:border-yellow-400" value={formData.busTypeId} onChange={e => setFormData({...formData, busTypeId: e.target.value})}>
+                        <option value="">Pilih Tipe</option>
                         {busTypes.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
                       </select>
-                      <input type="number" required className="w-full p-4 border-2 border-black rounded-xl font-bold" value={formData.capacity} onChange={e => handleCapacityChange(parseInt(e.target.value))} />
+                      
+                      <div className="relative">
+                        <input type="number" required min="1" className="w-full p-4 border-2 border-black rounded-xl font-bold outline-none focus:bg-white" value={formData.capacity} onChange={e => handleCapacityChange(parseInt(e.target.value) || 0)} />
+                        <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[10px] font-black uppercase text-zinc-400 pointer-events-none">Kursi</span>
+                      </div>
                    </div>
                 </div>
-                <div className={`p-6 rounded-3xl border-4 border-black transition-all ${seatCount === formData.capacity ? 'bg-green-400' : 'bg-red-500 text-white'}`}>
-                   <div className="flex items-center gap-3">
-                      {seatCount === formData.capacity ? <CheckCircle2 size={24}/> : <AlertTriangle size={24}/>}
-                      <p className="text-lg font-black uppercase italic tracking-tighter">{seatCount} / {formData.capacity} Seat</p>
+
+                {/* ✅ BLOK 2: PEMILIHAN FASILITAS (FITUR BARU) */}
+                <div className="bg-zinc-50 p-6 rounded-3xl border-4 border-black space-y-4 max-h-75 overflow-y-auto custom-scrollbar">
+                   <h4 className="font-black uppercase text-xs flex items-center gap-2 underline decoration-yellow-400"><Star size={14}/> Fasilitas Armada</h4>
+                   
+                   {facilities.length === 0 ? (
+                     <p className="text-[10px] font-bold text-zinc-400 italic">Belum ada fasilitas terdaftar.</p>
+                   ) : (
+                     <div className="flex flex-col gap-3 mt-2">
+                       {facilities.map(facility => {
+                         const isChecked = formData.facilityIds.includes(facility.id);
+                         return (
+                           <label key={facility.id} className={`flex items-center gap-3 p-3 border-2 rounded-xl cursor-pointer transition-all ${isChecked ? 'bg-yellow-400 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]' : 'bg-white border-zinc-300 hover:border-black'}`}>
+                             <input 
+                               type="checkbox" 
+                               className="w-4 h-4 accent-black cursor-pointer"
+                               checked={isChecked}
+                               onChange={(e) => {
+                                 if (e.target.checked) {
+                                   setFormData(prev => ({ ...prev, facilityIds: [...prev.facilityIds, facility.id] }));
+                                 } else {
+                                   setFormData(prev => ({ ...prev, facilityIds: prev.facilityIds.filter(id => id !== facility.id) }));
+                                 }
+                               }}
+                             />
+                             <span className={`text-xs font-bold uppercase ${isChecked ? 'text-black' : 'text-zinc-600'}`}>{facility.name}</span>
+                           </label>
+                         );
+                       })}
+                     </div>
+                   )}
+                </div>
+
+                {/* BLOK 3: STATUS VALIDASI KURSI */}
+                <div className={`p-6 rounded-3xl border-4 border-black transition-all ${seatCount === formData.capacity ? 'bg-green-400' : 'bg-red-500 text-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]'}`}>
+                   <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        {seatCount === formData.capacity ? <CheckCircle2 size={24}/> : <AlertTriangle size={24}/>}
+                        <div>
+                          <p className="text-[10px] font-black uppercase tracking-widest opacity-80 mb-1">Status Denah</p>
+                          <p className="text-lg font-black uppercase italic tracking-tighter leading-none">{seatCount} / {formData.capacity} Seat</p>
+                        </div>
+                      </div>
                    </div>
                 </div>
+
               </div>
 
               <div className="lg:col-span-8 space-y-8">

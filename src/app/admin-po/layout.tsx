@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { 
   LayoutDashboard, Bus, Ticket, BarChart3, 
-  MessageSquare, Settings, LogOut, ChevronRight 
+  MessageSquare, Settings, LogOut, ChevronRight, FileText 
 } from 'lucide-react';
 import { useAuthStore } from '@/features/auth/store/useAuthStore';
 
@@ -29,6 +29,7 @@ export default function AdminPOLayout({ children }: { children: React.ReactNode 
       items: [
         { name: 'Manajemen Aset', path: '/admin-po/assets/buses', icon: Bus },
         { name: 'Manajemen Tiket', path: '/admin-po/tickets', icon: Ticket },
+        { name: 'Manajemen Pembatalan', path: '/admin-po/refunds', icon: FileText },
       ]
     },
     {

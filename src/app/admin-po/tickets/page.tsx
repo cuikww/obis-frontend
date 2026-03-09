@@ -21,6 +21,7 @@ export default function TicketManagementPage() {
   // State Filter untuk Tab Jadwal & Manifes
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [schedulePeriod, setSchedulePeriod] = useState("UPCOMING");
 
   const [selectedTripDetails, setSelectedTripDetails] = useState<any>(null);
   const [manifestData, setManifestData] = useState<any>(null);
@@ -102,7 +103,10 @@ export default function TicketManagementPage() {
     }
   };
 
-  const filteredAndSortedTrips = useMemo(() => {
+const filteredAndSortedTrips = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0); // Set ke jam 00:00 hari ini
+
     return trips
       .filter(trip => {
         const matchesSearch = 
@@ -110,10 +114,27 @@ export default function TicketManagementPage() {
           (trip.destinationTerminal?.cityName || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
           (trip.bus?.name || "").toLowerCase().includes(searchTerm.toLowerCase());
         const matchesStatus = statusFilter === "ALL" || trip.status === statusFilter;
-        return matchesSearch && matchesStatus;
+        
+        // ✅ LOGIKA BARU: Filter Berdasarkan Waktu
+        const tripDate = new Date(trip.departureTime);
+        let matchesPeriod = true;
+        if (schedulePeriod === "UPCOMING") {
+          matchesPeriod = tripDate >= today; // Hari ini dan ke depan
+        } else if (schedulePeriod === "PAST") {
+          matchesPeriod = tripDate < today; // Kemarin dan sebelumnya
+        }
+
+        return matchesSearch && matchesStatus && matchesPeriod;
       })
-      .sort((a, b) => new Date(a.departureTime).getTime() - new Date(b.departureTime).getTime());
-  }, [trips, searchTerm, statusFilter]);
+      .sort((a, b) => {
+        // Jika melihat data yang sudah lewat (PAST), urutkan dari yang terbaru ke yang paling lama
+        if (schedulePeriod === "PAST") {
+            return new Date(b.departureTime).getTime() - new Date(a.departureTime).getTime();
+        }
+        // Default: Urutkan dari yang paling dekat keberangkatannya
+        return new Date(a.departureTime).getTime() - new Date(b.departureTime).getTime();
+      });
+  }, [trips, searchTerm, statusFilter, schedulePeriod]);
 
   const filteredOfflineTrips = useMemo(() => {
     return trips.filter(trip => {
@@ -153,15 +174,34 @@ export default function TicketManagementPage() {
     }
   };
 
-  const handleUpdateStatus = async (newStatus: string) => {
+const handleUpdateStatus = async (newStatus: string) => {
     if (!selectedTripDetails) return;
+
+    // Tambahkan alert konfirmasi khusus untuk CANCELLED
+    if (newStatus === 'CANCELLED') {
+      const totalBooked = manifestData?.totalPassengers || manifestData?.passengerManifest?.length || 0;
+      if (totalBooked > 0) {
+        alert("⚠️ PERHATIAN: Masih ada penumpang di perjalanan ini. Harap batalkan tiket mereka (refund) terlebih dahulu sebelum membatalkan jadwal.");
+        return; // Hentikan proses jika ada penumpang
+      }
+      
+      const confirmCancel = confirm("Anda yakin ingin membatalkan jadwal perjalanan ini? Tindakan ini tidak dapat diurungkan.");
+      if (!confirmCancel) return;
+    }
+
     try {
       setIsSubmitting(true);
       await tripApi.updateStatus(selectedTripDetails.id, newStatus);
+      
+      // Update state lokal agar UI langsung berubah tanpa perlu fetch ulang semua data
       setSelectedTripDetails({ ...selectedTripDetails, status: newStatus });
-      await loadInitialData();
+      
+      // Fetch ulang data utama di background
+      loadInitialData();
+      
+      alert(`✅ Status berhasil diubah menjadi ${newStatus}`);
     } catch (err: any) {
-      alert(err.response?.data?.message || "Gagal memperbarui status.");
+      alert(err.response?.data?.message || "Gagal memperbarui status perjalanan.");
     } finally {
       setIsSubmitting(false);
     }
@@ -388,13 +428,24 @@ export default function TicketManagementPage() {
       {activeTab === 'schedule' ? (
         <main className="space-y-6 animate-in fade-in duration-500">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4 print:hidden">
-            <div className="md:col-span-6 relative">
+            <div className="md:col-span-4 relative">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400" size={20} />
-              <input type="text" placeholder="Cari Rute atau Armada..." className="w-full pl-12 pr-4 py-4 bg-gray-50 border-4 border-black rounded-2xl font-bold outline-none shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] focus:bg-white transition-all" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+              <input type="text" placeholder="Cari Rute / Armada..." className="w-full pl-12 pr-4 py-4 bg-zinc-50 border-4 border-black rounded-2xl font-bold outline-none shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] focus:bg-white transition-all" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
             </div>
+            
+            {/* ✅ DROPDOWN BARU: Filter Periode Waktu */}
+            <div className="md:col-span-3 relative">
+              <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400" size={18} />
+              <select className="w-full pl-12 pr-4 py-4 bg-white border-4 border-black rounded-2xl font-black uppercase text-xs appearance-none cursor-pointer shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] focus:bg-yellow-50" value={schedulePeriod} onChange={(e) => setSchedulePeriod(e.target.value)}>
+                <option value="UPCOMING">Jadwal Aktif & Mendatang</option>
+                <option value="PAST">Riwayat (Sudah Lewat)</option>
+                <option value="ALL">Semua Waktu</option>
+              </select>
+            </div>
+
             <div className="md:col-span-3 relative">
               <Filter className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400" size={18} />
-              <select className="w-full pl-12 pr-4 py-4 bg-white border-4 border-black rounded-2xl font-black uppercase text-xs appearance-none cursor-pointer" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <select className="w-full pl-12 pr-4 py-4 bg-white border-4 border-black rounded-2xl font-black uppercase text-xs appearance-none cursor-pointer shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] focus:bg-yellow-50" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                 <option value="ALL">Semua Status</option>
                 <option value="SCHEDULED">Scheduled</option>
                 <option value="DEPARTED">Departed</option>
@@ -402,9 +453,11 @@ export default function TicketManagementPage() {
                 <option value="CANCELLED">Cancelled</option>
               </select>
             </div>
-            <button onClick={() => { setEditingTripId(null); setIsModalOpen(true); }} className="md:col-span-3 bg-yellow-400 border-4 border-black rounded-2xl font-black uppercase italic flex items-center justify-center gap-2 hover:bg-black hover:text-white transition-all shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:translate-y-1"><Plus size={20} /> Trip Baru</button>
+            
+            <button onClick={() => { setEditingTripId(null); setIsModalOpen(true); }} className="md:col-span-2 bg-yellow-400 border-4 border-black rounded-2xl font-black uppercase italic flex items-center justify-center gap-2 hover:bg-black hover:text-white transition-all shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:translate-y-1 active:shadow-none">
+              <Plus size={20} /> Trip
+            </button>
           </div>
-
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             <div className={`${selectedTripDetails ? 'lg:col-span-7' : 'lg:col-span-12'} transition-all duration-500 print:hidden`}>
               <div className="bg-white border-4 border-black rounded-4xl shadow-[12px_12px_0px_0px_rgba(0,0,0,1)] overflow-hidden">

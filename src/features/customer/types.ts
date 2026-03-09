@@ -35,7 +35,9 @@ export interface TripResponse {
   poBus: { 
     id: string; 
     name: string; 
-    logoUrl?: string | null // ✅ TAMBAHKAN INI
+    logoUrl?: string | null;
+    avgRating?: number | string; 
+    reviewCount?: number;        
   };
   originTerminal: { id: string; name: string; cityName: string };
   destinationTerminal: { id: string; name: string; cityName: string };
