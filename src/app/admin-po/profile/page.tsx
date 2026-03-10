@@ -311,24 +311,6 @@ export default function ProfilePOPage() {
               </button>
             </div>
           </form>
-
-          {/* CARD KEAMANAN AKUN */}
-          <div className="bg-red-50 border-4 border-red-600 rounded-[30px] p-6 md:p-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 shadow-[8px_8px_0px_0px_rgba(220,38,38,0.2)]">
-            <div className="flex items-start gap-4">
-              <ShieldAlert className="text-red-600 shrink-0 mt-1" size={28} />
-              <div>
-                <h4 className="text-xl font-black uppercase italic text-red-800 leading-none mb-1">Keamanan Akun</h4>
-                <p className="text-xs font-bold text-red-600/70">Jaga kerahasiaan password admin PO Anda.</p>
-              </div>
-            </div>
-            <button 
-              onClick={() => alert("Fitur ganti password dapat diarahkan ke halaman auth/reset-password.")}
-              className="w-full md:w-auto bg-white border-2 border-red-600 text-red-600 px-8 py-4 rounded-2xl font-black uppercase italic hover:bg-red-600 hover:text-white transition-all active:scale-95"
-            >
-              Ganti Password
-            </button>
-          </div>
-
         </div>
       </div>
 

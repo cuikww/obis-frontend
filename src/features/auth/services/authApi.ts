@@ -29,4 +29,13 @@ export const authApi = {
     const { data } = await api.get("/users/profile");
     return data;
   },
+  forgotPassword: async (email: string) => {
+    const { data } = await api.post("/auth/forgot-password", { email });
+    return data;
+  },
+
+  resetPassword: async (token: string, newPassword: string) => {
+    const { data } = await api.post("/auth/reset-password", { token, newPassword });
+    return data;
+  }
 };

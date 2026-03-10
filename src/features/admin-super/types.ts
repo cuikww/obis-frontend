@@ -20,3 +20,24 @@ export interface CreatePoBusDto {
   address: string;
   contactNumber: string; // Sesuai dengan DTO di NestJS
 }
+
+export interface AdminComplaint {
+  id: string;
+  subject: string;
+  description: string;
+  status: 'PENDING' | 'IN_PROGRESS' | 'RESOLVED';
+  adminResponse?: string;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UpdateComplaintStatusDto {
+  status: string;
+  adminResponse: string;
+}

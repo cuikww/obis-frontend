@@ -43,5 +43,16 @@ export const customerApi = {
   requestRefund: async (bookingCode: string, reason: string) => {
     const { data } = await api.post(`/bookings/refund-request/${bookingCode}`, { reason });
     return data;
-  }
+  },
+  getPublicPromos: async () => {
+    const { data } = await api.get('/promos/public');
+    return data;
+  },
+
+  // Tambahkan ini ke dalam object customerApi
+  updateProfile: async (payload: { name: string; phone: string }) => {
+  const { data } = await api.patch("/users/profile", payload);
+  // Backend return { statusCode, message, data: { ...user } }
+  return data.data; 
+},
 };

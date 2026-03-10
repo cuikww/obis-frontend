@@ -12,6 +12,21 @@ export interface Facility {
   name: string;
 }
 
+// ✅ TAMBAHKAN INI: Untuk menangani data Promo dari Backend
+export interface Promo {
+  id: string;
+  code: string;
+  discountPercentage: number;
+  validFrom: string;
+  validUntil: string;
+  usageLimit: number;
+  usageCount: number;
+  poBus: {
+    id: string;
+    name: string;
+  };
+}
+
 export interface Bus {
   id: string;
   name: string;
@@ -20,7 +35,7 @@ export interface Bus {
     name: string; 
     description: string 
   };
-  facilities: Facility[]; // ✅ HARUS ARRAY
+  facilities: Facility[]; 
   images: { 
     id: string; 
     url: string; 
@@ -37,7 +52,7 @@ export interface TripResponse {
     name: string; 
     logoUrl?: string | null;
     avgRating?: number | string; 
-    reviewCount?: number;        
+    reviewCount?: number;         
   };
   originTerminal: { id: string; name: string; cityName: string };
   destinationTerminal: { id: string; name: string; cityName: string };
@@ -46,4 +61,30 @@ export interface TripResponse {
   basePrice: number;
   status: string;
   bookedSeats: string[];
+}
+
+// ✅ TAMBAHKAN/PASTIKAN INI: Agar Profile Page bisa akses field phone
+export interface UserProfile {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  phone: string | null; // Penting untuk fitur Edit Profil
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Complaint {
+  id: string;
+  subject: string;
+  description: string;
+  status: 'PENDING' | 'IN_PROGRESS' | 'RESOLVED';
+  adminResponse?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateComplaintDto {
+  subject: string;
+  description: string;
 }

@@ -4,17 +4,25 @@ import { useRouter } from 'next/navigation';
 import { TripResponse } from '@/features/customer/types';
 import { customerApi } from '@/features/customer/services/customerApi';
 import { useAuthStore } from '@/features/auth/store/useAuthStore';
+import { 
+  Loader2, Ticket, CheckCircle2, AlertCircle, 
+  User, Mail, Phone, ArrowRight, Info, ChevronLeft 
+} from 'lucide-react';
 
 export default function BookingPage({ params }: { params: { tripId: string } }) {
   const router = useRouter();
   const { user } = useAuthStore();
   const [trip, setTrip] = useState<TripResponse | null>(null);
   const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
-  
   const [contactEmail, setContactEmail] = useState(user?.email || '');
   const [contactPhone, setContactPhone] = useState('');
   
-  // FIX: Umur dikosongkan (undefined) secara default agar placeholder terlihat
+  // STATE PROMO & HARGA
+  const [promoCode, setPromoCode] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<any>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [isVerifying, setIsVerifying] = useState(false);
+
   const [passengers, setPassengers] = useState<{ name: string; age: number | string; seatNumber: string }[]>([]);
 
   useEffect(() => {
@@ -28,7 +36,6 @@ export default function BookingPage({ params }: { params: { tripId: string } }) 
       const filtered = prev.filter(p => selectedSeats.includes(p.seatNumber));
       selectedSeats.forEach(seat => {
         if (!filtered.find(p => p.seatNumber === seat)) {
-          // Umur default dikosongkan ('')
           filtered.push({ name: '', age: '', seatNumber: seat });
         }
       });
@@ -36,195 +43,267 @@ export default function BookingPage({ params }: { params: { tripId: string } }) 
     });
   }, [selectedSeats]);
 
-  const toggleSeat = (seatLabel: string) => {
-    if (trip?.bookedSeats.includes(seatLabel)) return;
-    
-    // FIX: Batasan 4 kursi DIHAPUS. Bisa pilih dinamis.
-    setSelectedSeats(prev => {
-      if (prev.includes(seatLabel)) return prev.filter(s => s !== seatLabel);
-      return [...prev, seatLabel];
-    });
+  // ✅ FIX LOGIKA CEK PROMO: Pastikan membandingkan ID yang tepat
+  const handleCheckPromo = async () => {
+    if (!promoCode || !trip) return;
+    setIsVerifying(true);
+    setPromoError(null);
+    try {
+      const publicPromos = await customerApi.getPublicPromos();
+      const found = publicPromos.find((p: any) => p.code === promoCode.toUpperCase());
+
+      if (!found) {
+        throw new Error("Kode promo tidak ditemukan.");
+      }
+
+      // Pastikan membandingkan ID PO (beberapa API mengirim poBusId, beberapa poBus.id)
+      const promoPoId = found.poBus?.id || found.poBusId;
+      
+      if (promoPoId !== trip.poBus.id) {
+        // Hapus kata "PO" manual agar tidak double "PO PO"
+        const cleanPoName = found.poBus?.name?.replace(/^PO\s+/i, '') || 'PO Lain';
+        throw new Error(`Promo ini hanya berlaku untuk armada ${cleanPoName}`);
+      }
+
+      setAppliedPromo(found);
+      setPromoError(null);
+    } catch (err: any) {
+      setAppliedPromo(null);
+      setPromoError(err.message);
+    } finally {
+      setIsVerifying(false);
+    }
   };
 
-const handleBooking = async () => {
+  const toggleSeat = (seatLabel: string) => {
+    if (trip?.bookedSeats.includes(seatLabel)) return;
+    setSelectedSeats(prev => prev.includes(seatLabel) ? prev.filter(s => s !== seatLabel) : [...prev, seatLabel]);
+  };
+
+  const formatRupiah = (price: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(price);
+
+  // KALKULASI HARGA REAL-TIME
+  const baseTotal = selectedSeats.length * (trip?.basePrice || 0);
+  const discountAmount = appliedPromo ? (baseTotal * appliedPromo.discountPercentage / 100) : 0;
+  const finalTotal = baseTotal - discountAmount;
+
+  const handleBooking = async () => {
     if (selectedSeats.length === 0) return alert("Pilih minimal 1 kursi.");
-    const missingData = passengers.find(p => !p.name || !p.age);
-    if (missingData || !contactEmail || !contactPhone) return alert("Lengkapi data pemesan & penumpang secara lengkap.");
-    
-    if (!trip || !trip.id) return alert("Data jadwal tidak valid. Silakan ulangi pencarian.");
+    if (passengers.find(p => !p.name || !p.age) || !contactEmail || !contactPhone) return alert("Harap lengkapi semua data penumpang dan kontak.");
 
     try {
       const payload = { 
-        tripId: trip.id, 
+        tripId: trip?.id, 
         contactEmail, 
-        contactPhone, 
+        contactPhone,
+        promoCode: appliedPromo ? appliedPromo.code : undefined,
         passengers: passengers.map(p => ({ ...p, age: Number(p.age) })) 
       };
-
       const response = await customerApi.createBooking(payload);
-      
-      // FIX UTAMA ALUR PEMBAYARAN:
-      // Redirect user ke URL Midtrans yang dikirimkan backend (Snap Redirect URL)
-      if (response && response.redirect_url) {
-        window.location.href = response.redirect_url; // 🚀 Arahkan ke Halaman Midtrans!
-      } else {
-        alert("Pemesanan berhasil, tapi gagal mendapatkan link pembayaran.");
-        router.push('/history'); // Arahkan ke riwayat agar dia tahu statusnya
-      }
-      
+      if (response?.redirect_url) window.location.href = response.redirect_url;
+      else router.push('/history');
     } catch (err: any) {
-      alert("Gagal membuat pesanan: " + (err.response?.data?.message || err.message));
+      alert("Gagal: " + (err.response?.data?.message || err.message));
     }
   };
-  if (!trip) return <div className="p-20 text-center font-bold">Memuat data...</div>;
 
-  const formatRupiah = (price: number) => {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(price);
-  };
-
-  const totalPrice = selectedSeats.length * trip.basePrice;
+  if (!trip) return null;
 
   return (
-    <div className="min-h-screen bg-zinc-50 flex flex-col font-sans text-black">
-      <nav className="h-20 bg-white border-b-4 border-black px-10 flex justify-between items-center sticky top-0 z-50">
-        <h1 className="text-2xl font-black tracking-tighter italic uppercase">LaloBus</h1>
+    <div className="min-h-screen bg-zinc-50 flex flex-col font-sans text-black pb-20">
+      <nav className="h-20 bg-white border-b-4 border-black px-6 md:px-10 flex justify-between items-center sticky top-0 z-50">
+        <div className="flex items-center gap-4">
+           <button onClick={() => router.back()} className="p-2 hover:bg-zinc-100 rounded-full border-2 border-transparent hover:border-black transition-all">
+             <ChevronLeft size={24}/>
+           </button>
+           <h1 className="text-xl md:text-2xl font-black tracking-tighter italic uppercase">LaloBus</h1>
+        </div>
         <div className="flex gap-2">
           <div className="w-8 h-8 bg-black text-white rounded-full flex items-center justify-center font-bold text-xs shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)]">1</div>
-          <div className="w-8 h-8 border-2 border-zinc-300 text-zinc-400 rounded-full flex items-center justify-center font-bold text-xs">2</div>
+          <div className="w-8 h-8 border-2 border-black bg-yellow-400 rounded-full flex items-center justify-center font-bold text-xs">2</div>
           <div className="w-8 h-8 border-2 border-zinc-300 text-zinc-400 rounded-full flex items-center justify-center font-bold text-xs">3</div>
         </div>
       </nav>
 
-      <div className="flex-1 p-6 md:p-10 max-w-7xl mx-auto w-full flex flex-col lg:flex-row gap-10 items-start">
-        
-        {/* KOLOM KIRI */}
-        <div className="flex-1 flex flex-col gap-6 w-full">
+      <div className="flex-1 p-6 md:p-10 max-w-7xl mx-auto w-full flex flex-col lg:flex-row gap-10">
+        <div className="flex-1 space-y-8">
           
-          <div className="bg-white border-2 border-zinc-200 rounded-xl p-6">
-            <h2 className="text-lg font-black uppercase border-b border-zinc-200 pb-2 mb-6">1. Pilih Kursi</h2>
+          {/* SEKSI 1: PILIH KURSI */}
+          <div className="bg-white border-4 border-black rounded-[40px] p-8 shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
+            <h2 className="text-2xl font-black uppercase italic mb-6 border-b-4 border-black pb-2 inline-block">1. Pilih Kursi</h2>
+            <div className="flex flex-col md:flex-row gap-10 items-center md:items-start">
+               <div className="p-6 bg-zinc-100 border-4 border-black rounded-3xl shadow-inner">
+                  <div className="h-8 bg-zinc-300 flex items-center justify-center rounded-lg mb-6 text-[10px] font-black text-zinc-600 uppercase tracking-[0.2em]">Kabin Depan</div>
+                  {trip.bus.seatLayout?.grid && (
+                    <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${trip.bus.seatLayout.cols}, minmax(0, 1fr))` }}>
+                      {trip.bus.seatLayout.grid.map((row: any[], rIdx: number) => row.map((cell: any, cIdx: number) => (
+                        cell.type === 'seat' ? (
+                          <button key={`${rIdx}-${cIdx}`} onClick={() => toggleSeat(cell.label)} disabled={trip.bookedSeats.includes(cell.label)}
+                            className={`w-12 h-12 border-2 rounded-xl font-black text-xs transition-all ${
+                              trip.bookedSeats.includes(cell.label) ? 'bg-zinc-300 border-zinc-400 text-zinc-500 cursor-not-allowed' : 
+                              selectedSeats.includes(cell.label) ? 'bg-green-400 border-black shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] -translate-y-1' : 
+                              'bg-white border-black hover:bg-yellow-100 hover:-translate-y-0.5 shadow-sm'
+                            }`}
+                          >{cell.label}</button>
+                        ) : <div key={`${rIdx}-${cIdx}`} className="w-12 h-12"></div>
+                      )))}
+                    </div>
+                  )}
+               </div>
+               
+               <div className="flex-1 w-full space-y-4">
+                  <div className="bg-zinc-900 text-white p-8 rounded-4xl border-4 border-black shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
+                    <p className="text-xs font-black uppercase text-zinc-500 tracking-widest mb-1">Kursi Terpilih ({selectedSeats.length})</p>
+                    <p className="text-5xl font-black text-yellow-400 italic tracking-tighter">
+                      {selectedSeats.length > 0 ? selectedSeats.sort().join(', ') : '-'}
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 text-[10px] font-black uppercase">
+                    <div className="flex items-center gap-2 p-3 bg-white border-2 border-black rounded-xl"><div className="w-4 h-4 bg-white border-2 border-black"></div> Tersedia</div>
+                    <div className="flex items-center gap-2 p-3 bg-zinc-200 border-2 border-zinc-300 text-zinc-400 rounded-xl"><div className="w-4 h-4 bg-zinc-300 border-2 border-zinc-400"></div> Terisi</div>
+                  </div>
+               </div>
+            </div>
+          </div>
+
+          {/* SEKSI 2: DATA KONTAK & PENUMPANG */}
+          <div className="bg-white border-4 border-black rounded-[40px] p-8 shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] space-y-8">
+            <h2 className="text-2xl font-black uppercase italic border-b-4 border-black pb-2 inline-block">2. Informasi Pemesan</h2>
             
-            <div className="flex flex-col md:flex-row gap-8 items-start">
-              <div className="p-4 bg-zinc-50 border-2 border-black rounded-xl inline-block shadow-inner">
-                <div className="h-8 bg-zinc-200 flex items-center justify-center rounded mb-4 text-[10px] font-black text-zinc-500 uppercase tracking-widest">Depan / Supir</div>
-                
-                {trip.bus.seatLayout?.grid && (
-                  <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${trip.bus.seatLayout.cols}, minmax(0, 1fr))` }}>
-                    {trip.bus.seatLayout.grid.map((row: any[], rIdx: number) => (
-                      row.map((cell: any, cIdx: number) => {
-                        const isBooked = trip.bookedSeats.includes(cell.label);
-                        const isSelected = selectedSeats.includes(cell.label);
-                        
-                        if (cell.type === 'seat') {
-                          return (
-                            <button key={`${rIdx}-${cIdx}`} onClick={() => toggleSeat(cell.label)} disabled={isBooked}
-                              className={`w-12 h-12 border-2 rounded flex items-center justify-center text-xs font-black transition-all ${
-                                isBooked ? 'bg-red-500 border-black text-white opacity-50 cursor-not-allowed' :
-                                isSelected ? 'bg-green-400 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]' :
-                                'bg-white border-black hover:bg-yellow-100 shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)]'
-                              }`}
-                            >{cell.label}</button>
-                          )
-                        }
-                        return <div key={`${rIdx}-${cIdx}`} className="w-12 h-12"></div>;
-                      })
-                    ))}
+            <div className="grid md:grid-cols-2 gap-6">
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase text-zinc-500 flex items-center gap-2"><Mail size={12}/> Email Konfirmasi</label>
+                <input type="email" value={contactEmail} onChange={e => setContactEmail(e.target.value)} className="w-full border-4 border-black rounded-2xl p-4 font-bold outline-none focus:bg-yellow-50 transition-all shadow-[4px_4px_0px_0px_rgba(0,0,0,0.1)]" placeholder="email@anda.com" />
+              </div>
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase text-zinc-500 flex items-center gap-2"><Phone size={12}/> No. WhatsApp (Aktif)</label>
+                <input type="text" value={contactPhone} onChange={e => setContactPhone(e.target.value)} className="w-full border-4 border-black rounded-2xl p-4 font-bold outline-none focus:bg-yellow-50 transition-all shadow-[4px_4px_0px_0px_rgba(0,0,0,0.1)]" placeholder="0812xxxx" />
+              </div>
+            </div>
+
+            <div className="pt-4 space-y-6">
+              <h3 className="font-black uppercase text-sm tracking-widest flex items-center gap-2">
+                <User size={18} className="text-blue-600"/> Detail Penumpang per Kursi
+              </h3>
+              
+              {passengers.length === 0 ? (
+                <div className="p-10 border-4 border-dashed border-zinc-200 rounded-3xl text-center text-zinc-400 font-bold italic">
+                  Pilih kursi terlebih dahulu untuk mengisi nama penumpang.
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {passengers.map((p, i) => (
+                    <div key={p.seatNumber} className="flex flex-col md:flex-row gap-4 items-center bg-zinc-50 p-5 border-4 border-black rounded-3xl shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+                      <div className="w-14 h-14 bg-yellow-400 border-4 border-black rounded-2xl flex items-center justify-center font-black text-xl shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] shrink-0">
+                        {p.seatNumber}
+                      </div>
+                      <div className="flex-1 w-full space-y-1">
+                        <p className="text-[9px] font-black uppercase text-zinc-400 ml-1">Nama Lengkap (KTP)</p>
+                        <input type="text" placeholder="Nama Penumpang" className="w-full p-3 border-2 border-black rounded-xl font-bold outline-none focus:bg-white" value={p.name} onChange={e => { const n = [...passengers]; n[i].name = e.target.value; setPassengers(n); }} />
+                      </div>
+                      <div className="w-full md:w-24 space-y-1">
+                        <p className="text-[9px] font-black uppercase text-zinc-400 ml-1">Umur</p>
+                        <input type="number" placeholder="Thn" className="w-full p-3 border-2 border-black rounded-xl font-bold text-center outline-none focus:bg-white" value={p.age} onChange={e => { const n = [...passengers]; n[i].age = e.target.value; setPassengers(n); }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* KOLOM KANAN: HARGA & PROMO */}
+        <div className="w-full lg:w-96 space-y-6">
+          <div className="bg-white border-4 border-black rounded-[40px] shadow-[12px_12px_0px_0px_rgba(0,0,0,1)] overflow-hidden sticky top-28">
+            <div className="p-8 bg-yellow-400 border-b-4 border-black">
+              <h3 className="font-black text-3xl uppercase italic tracking-tighter leading-none mb-4">Total Bayar</h3>
+              <div className="bg-black text-white p-4 rounded-2xl border-2 border-white/20">
+                <p className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Armada PO</p>
+                <p className="font-black text-lg uppercase italic">{trip.poBus.name}</p>
+              </div>
+            </div>
+            
+            <div className="p-8 space-y-6">
+              <div className="space-y-3">
+                <div className="flex justify-between font-bold text-sm uppercase tracking-tight text-zinc-500">
+                  <span>Tiket ({selectedSeats.length}x)</span>
+                  <span className="text-black">{formatRupiah(baseTotal)}</span>
+                </div>
+
+                {/* ✅ INPUT PROMO ✅ */}
+                {/* ✅ INPUT PROMO DENGAN PERBAIKAN UI ✅ */}
+                <div className="p-4 bg-zinc-100 border-2 border-black rounded-2xl space-y-3">
+                  <label className="text-[10px] font-black uppercase text-zinc-500 tracking-widest ml-1 block">
+                    Promo {trip.poBus.name.split(' ')[1] || trip.poBus.name}
+                  </label>
+                  
+                  <div className="flex items-stretch gap-2"> 
+                    {/* Input: min-w-0 penting agar input tidak memaksa lebar kontainer */}
+                    <input 
+                      type="text" 
+                      value={promoCode} 
+                      onChange={e => { 
+                        setPromoCode(e.target.value.toUpperCase()); 
+                        setAppliedPromo(null); 
+                        setPromoError(null); 
+                      }}
+                      className="flex-1 min-w-0 p-2.5 border-2 border-black rounded-xl font-black text-sm uppercase outline-none focus:bg-white transition-colors"
+                      placeholder="KODE"
+                    />
+                    
+                    {/* Button: shrink-0 agar tombol tidak gepeng, border-2 agar tinggi sama dengan input */}
+                    <button 
+                      type="button" 
+                      onClick={handleCheckPromo} 
+                      disabled={isVerifying || !promoCode}
+                      className="shrink-0 bg-black text-white px-4 border-2 border-black rounded-xl font-black text-[10px] uppercase hover:bg-yellow-400 hover:text-black transition-all shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] active:translate-y-0.5 active:shadow-none disabled:opacity-30"
+                    >
+                      {isVerifying ? <Loader2 className="animate-spin" size={14}/> : 'CEK'}
+                    </button>
+                  </div>
+
+                  {/* Feedback Status */}
+                  {appliedPromo && (
+                    <div className="flex items-center gap-1.5 text-green-600 animate-in fade-in slide-in-from-left-2">
+                      <CheckCircle2 size={14}/>
+                      <p className="text-[10px] font-black uppercase">Berhasil Dipasang!</p>
+                    </div>
+                  )}
+                  {promoError && (
+                    <div className="flex items-start gap-1.5 text-red-600 animate-in fade-in slide-in-from-left-2">
+                      <AlertCircle size={14} className="shrink-0 mt-0.5"/>
+                      <p className="text-[10px] font-bold leading-tight uppercase">{promoError}</p>
+                    </div>
+                  )}
+                </div>
+
+                {appliedPromo && (
+                  <div className="flex justify-between font-black text-sm text-green-600 italic pt-2 border-t-2 border-dashed border-zinc-200">
+                    <span>DISKON PROMO</span>
+                    <span>-{formatRupiah(discountAmount)}</span>
                   </div>
                 )}
-                
-                <div className="flex justify-center gap-4 mt-6 pt-4 border-t border-zinc-300 text-[10px] font-black uppercase text-zinc-500">
-                  <span className="flex items-center gap-1"><div className="w-3 h-3 bg-white border border-black"></div> Tersedia</span>
-                  <span className="flex items-center gap-1"><div className="w-3 h-3 bg-red-500 border border-black opacity-50"></div> Terisi</span>
-                  <span className="flex items-center gap-1"><div className="w-3 h-3 bg-green-400 border border-black"></div> Dipilih</span>
-                </div>
               </div>
 
-              <div className="flex-1">
-                <p className="text-sm font-bold text-zinc-500">Kursi Dipilih:</p>
-                <p className="text-3xl font-black text-green-600">{selectedSeats.length > 0 ? selectedSeats.join(', ') : '-'}</p>
-                <p className="text-xs font-bold text-zinc-400 mt-2">Bebas pilih kursi sesuai ketersediaan.</p>
+              <div className="pt-6 border-t-4 border-black flex justify-between items-end">
+                <span className="font-black uppercase text-xs">Final Tagihan</span>
+                <span className="text-4xl font-black text-green-600 tracking-tighter drop-shadow-sm">{formatRupiah(finalTotal)}</span>
               </div>
-            </div>
-          </div>
 
-          <div className="bg-white border-2 border-zinc-200 rounded-xl p-6">
-            <h2 className="text-lg font-black uppercase border-b border-zinc-200 pb-2 mb-6">2. Data Penumpang</h2>
-            
-            <div className="grid md:grid-cols-2 gap-4 mb-8">
-              <div>
-                <label className="text-xs font-black text-zinc-500 uppercase block mb-1">Email Pemesan</label>
-                <input type="email" value={contactEmail} onChange={e => setContactEmail(e.target.value)} className="w-full border-2 border-black bg-zinc-50 rounded-lg p-3 font-bold text-sm outline-none focus:bg-white transition-all shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]" placeholder="Untuk kirim E-Ticket" />
-              </div>
-              <div>
-                <label className="text-xs font-black text-zinc-500 uppercase block mb-1">No. HP (WhatsApp)</label>
-                <input type="text" value={contactPhone} onChange={e => setContactPhone(e.target.value)} className="w-full border-2 border-black bg-zinc-50 rounded-lg p-3 font-bold text-sm outline-none focus:bg-white transition-all shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]" placeholder="08xx-xxxx-xxxx" />
-              </div>
-            </div>
-
-            {passengers.length === 0 ? (
-              <div className="p-4 bg-yellow-50 border-2 border-black rounded-lg text-sm text-yellow-800 font-bold shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-center">Silakan pilih kursi di denah atas terlebih dahulu.</div>
-            ) : (
-              <div className="space-y-4">
-                {/* FIX: Penambahan Header Tabel untuk Form Penumpang */}
-                {/* Ganti 'hidden md:flex' dengan 'hidden md:flex' NAMUN pastikan urutannya benar dan tidak ada konflik dengan class lain */}
-                <div className="hidden md:flex gap-4 px-2 text-[10px] font-black uppercase text-zinc-500">
-                  <div className="w-12 text-center">Kursi</div>
-                  <div className="flex-1">Nama Lengkap (Sesuai KTP)</div>
-                  <div className="w-24 text-center">Umur</div>
-                </div>
-
-                {passengers.map((p, i) => (
-                  <div key={p.seatNumber} className="flex flex-col md:flex-row gap-4 bg-zinc-50 p-4 border-2 border-black rounded-xl shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-                    <div className="w-full md:w-12 h-12 bg-yellow-400 border-2 border-black rounded-lg flex items-center justify-center font-black text-lg shrink-0">
-                      {p.seatNumber}
-                    </div>
-                    <input type="text" required value={p.name} onChange={e => { const np = [...passengers]; np[i].name = e.target.value; setPassengers(np); }} className="flex-1 border-2 border-black rounded-lg p-3 font-bold text-sm outline-none focus:bg-white" placeholder="Nama Lengkap Penumpang" />
-                    
-                    {/* FIX: Umur di-bind ke string kosong secara default, dan tipe number ditangkap dengan benar */}
-                    <input type="number" required min="1" value={p.age} onChange={e => { const val = e.target.value; const np = [...passengers]; np[i].age = val === '' ? '' : Number(val); setPassengers(np); }} className="w-full md:w-24 border-2 border-black rounded-lg p-3 text-center font-bold text-sm outline-none focus:bg-white" placeholder="Umur" />
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* KOLOM KANAN */}
-        <div className="w-full lg:w-96 shrink-0">
-          <div className="bg-white border-4 border-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] rounded-2xl overflow-hidden sticky top-28">
-            <div className="p-6 bg-yellow-400 border-b-4 border-black">
-              <h3 className="font-black text-xl italic uppercase mb-4 tracking-tighter">Rincian Harga</h3>
-              <p className="text-xl font-black">{trip.poBus.name}</p>
-              <p className="text-xs font-bold text-black/70 mt-1 uppercase">{new Date(trip.departureTime).toLocaleDateString('id-ID', { weekday:'long', day:'numeric', month:'short' })} • {new Date(trip.departureTime).toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit' })}</p>
-              <p className="text-xs font-bold text-black/70 uppercase mt-1">{trip.originTerminal.cityName} &rarr; {trip.destinationTerminal.cityName}</p>
-            </div>
-            
-            <div className="p-6 space-y-3 bg-zinc-50">
-              <div className="flex justify-between text-sm font-bold">
-                <span className="uppercase text-zinc-500">Tiket ({selectedSeats.length}x)</span>
-                <span className="text-black">{formatRupiah(totalPrice)}</span>
-              </div>
-              <div className="flex justify-between text-sm text-green-600 font-bold border-b-2 border-dashed border-zinc-300 pb-4 mb-4">
-                <span className="uppercase">Promo</span>
-                <span>- Rp 0</span>
-              </div>
-              <div className="flex justify-between items-end pt-2">
-                <span className="font-black uppercase text-xs">Total Bayar</span>
-                <span className="text-3xl font-black text-green-600 tracking-tighter">{formatRupiah(totalPrice)}</span>
-              </div>
-            </div>
-
-            <div className="p-6 border-t-4 border-black bg-white">
               <button 
-                onClick={handleBooking}
-                disabled={selectedSeats.length === 0}
-                className="w-full py-4 bg-black text-white font-black uppercase italic rounded-xl hover:bg-yellow-400 hover:text-black transition-all shadow-[4px_4px_0px_0px_rgba(0,0,0,0.2)] active:translate-y-1 active:shadow-none disabled:opacity-50 disabled:cursor-not-allowed"
+                onClick={handleBooking} 
+                disabled={selectedSeats.length === 0} 
+                className="w-full py-5 bg-black text-white font-black uppercase italic rounded-2xl hover:bg-yellow-400 hover:text-black transition-all shadow-[8px_8px_0px_0px_rgba(250,204,21,1)] active:translate-y-1 active:shadow-none disabled:opacity-30 disabled:cursor-not-allowed text-lg"
               >
-                LANJUT PEMBAYARAN
+                BAYAR SEKARANG
               </button>
+              <p className="text-[10px] text-center font-bold text-zinc-400 uppercase tracking-widest leading-relaxed">
+                Aman & Terenkripsi oleh <br/> <span className="text-blue-500 italic">Midtrans Payment Gateway</span>
+              </p>
             </div>
           </div>
         </div>
-
       </div>
     </div>
   );
