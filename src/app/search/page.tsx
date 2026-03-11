@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState, useMemo, Suspense } from 'react'; // Tambahkan Suspense
+import React, { useEffect, useState, useMemo, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { customerApi } from '@/features/customer/services/customerApi';
 import { TripResponse } from '@/features/customer/types';
@@ -164,9 +164,18 @@ function SearchResultsContent() {
                     ))}
                 </div>
               </div>
-              <button onClick={() => router.push(`/booking/${selectedTripDetail.id}`)} className="w-full bg-black text-white py-4 rounded-2xl font-black uppercase italic shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
+              
+              {/* ✅ INI BAGIAN YANG DIPERBAIKI (TOMBOL LANJUTKAN) ✅ */}
+              <button 
+                onClick={() => {
+                  localStorage.setItem('selectedTrip', JSON.stringify(selectedTripDetail));
+                  router.push(`/booking/${selectedTripDetail.id}`);
+                }} 
+                className="w-full bg-black text-white py-4 rounded-2xl font-black uppercase italic shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] hover:bg-yellow-400 hover:text-black transition-all"
+              >
                 Lanjutkan Pilih Kursi
               </button>
+
             </div>
           </div>
         </div>
