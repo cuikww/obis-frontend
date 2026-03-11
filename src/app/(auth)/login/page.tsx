@@ -8,6 +8,7 @@ import { jwtDecode } from "jwt-decode";
 import { AuthLayout } from "@/features/auth/components/AuthLayout";
 import Link from "next/link";
 import { User } from "@/features/auth/types";
+import { Loader2, KeyRound, Mail } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -22,19 +23,14 @@ export default function LoginPage() {
     setErrorMessage(null);
 
     try {
-      // 1. Hit API Backend
       const res = await authApi.login(formData);
       const token = res.access_token;
-
-      // 2. Pasang Header Axios
       api.defaults.headers.Authorization = `Bearer ${token}`;
 
-      // 3. Ambil Profile Lengkap
       const profileRes = await authApi.getMe(); 
       const profileData = profileRes.data || profileRes;
       const decoded: any = jwtDecode(token);
 
-      // 4. Mapping Data User
       const userData: User = {
         id: profileData?.id || decoded.sub,
         email: profileData?.email || decoded.email || "",
@@ -43,11 +39,7 @@ export default function LoginPage() {
         poBusId: profileData?.poBus?.id || null
       };
 
-      // 5. Simpan ke Store & Cookie (Menjalankan fungsi di useAuthStore)
       await setAuth(userData, token);
-
-      // 6. Redirect Paksa
-      // Menggunakan router.refresh + router.push untuk memastikan Middleware membaca cookie terbaru
       router.refresh();
       
       let targetPath = "/";
@@ -55,9 +47,7 @@ export default function LoginPage() {
       else if (userData.role === 'admin-po') targetPath = "/admin-po/dashboard";
 
       router.replace(targetPath);
-
     } catch (err: any) {
-      console.error("Login Gagal:", err);
       setErrorMessage(err.response?.data?.message || "Email atau password tidak sesuai.");
     } finally {
       setIsLoading(false);
@@ -66,38 +56,61 @@ export default function LoginPage() {
 
   return (
     <AuthLayout title="Masuk Akun" subtitle="Lanjutkan akses ke panel LaloBus.">
-      <form onSubmit={handleLogin} className="space-y-6">
+      <form onSubmit={handleLogin} className="space-y-5">
         {errorMessage && (
           <div className="bg-red-50 border-2 border-red-600 p-4 rounded-xl mb-4">
             <p className="text-red-600 text-[10px] font-black uppercase">⚠️ {errorMessage}</p>
           </div>
         )}
         
-        <div>
-          <label className="block text-[10px] font-black uppercase mb-1.5 text-zinc-400">Email</label>
-          <input 
-            type="email" required placeholder="admin@email.com"
-            className="w-full px-5 py-4 rounded-2xl border-2 border-zinc-100 bg-zinc-50 text-black focus:border-black focus:bg-white transition-all outline-none font-bold"
-            onChange={(e) => setFormData({...formData, email: e.target.value})}
-          />
+        <div className="space-y-2">
+          <label className="block text-[10px] font-black uppercase ml-1 text-zinc-400">Email</label>
+          <div className="relative">
+             <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400" size={18} />
+             <input 
+               type="email" required placeholder="admin@email.com"
+               className="w-full pl-12 pr-4 py-4 rounded-2xl border-2 border-zinc-100 bg-zinc-50 text-black focus:border-black focus:bg-white transition-all outline-none font-bold"
+               onChange={(e) => setFormData({...formData, email: e.target.value})}
+             />
+          </div>
         </div>
         
-        <div>
-          <label className="block text-[10px] font-black uppercase mb-1.5 text-zinc-400">Password</label>
-          <input 
-            type="password" required placeholder="********"
-            className="w-full px-5 py-4 rounded-2xl border-2 border-zinc-100 bg-zinc-50 text-black focus:border-black focus:bg-white transition-all outline-none font-bold"
-            onChange={(e) => setFormData({...formData, password: e.target.value})}
-          />
+        <div className="space-y-2">
+          <div className="flex justify-between items-center px-1">
+            <label className="text-[10px] font-black uppercase text-zinc-400">Password</label>
+            <Link 
+              href="/forgot-password" 
+              className="text-[10px] font-black uppercase text-blue-600 hover:underline"
+            >
+              Lupa Password?
+            </Link>
+          </div>
+          <div className="relative">
+            <KeyRound className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400" size={18} />
+            <input 
+              type="password" required placeholder="********"
+              className="w-full pl-12 pr-4 py-4 rounded-2xl border-2 border-zinc-100 bg-zinc-50 text-black focus:border-black focus:bg-white transition-all outline-none font-bold"
+              onChange={(e) => setFormData({...formData, password: e.target.value})}
+            />
+          </div>
         </div>
         
         <button 
           type="submit" 
           disabled={isLoading} 
-          className="w-full bg-black text-white font-black py-4 mt-2 rounded-2xl hover:bg-yellow-400 hover:text-black transition-all shadow-[4px_4px_0px_0px_rgba(0,0,0,0.2)] uppercase active:translate-y-1"
+          className="w-full bg-black text-white font-black py-4 rounded-2xl hover:bg-yellow-400 hover:text-black transition-all shadow-[6px_6px_0px_0px_rgba(0,0,0,0.1)] uppercase active:translate-y-1 active:shadow-none flex justify-center items-center gap-2"
         >
-          {isLoading ? "LOADING..." : "MASUK KE DASHBOARD"}
+          {isLoading ? <Loader2 className="animate-spin" /> : "MASUK KE DASHBOARD"}
         </button>
+
+        <div className="text-center mt-6">
+          <p className="text-sm text-zinc-500 font-bold uppercase text-[10px] tracking-widest">
+            Belum punya akun?{" "}
+            <Link href="/register" className="text-black underline decoration-2 decoration-yellow-400 hover:text-yellow-600">
+              Daftar Sekarang
+            </Link>
+          </p>
+        </div>
       </form>
     </AuthLayout>
   );
