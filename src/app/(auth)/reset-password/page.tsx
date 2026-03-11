@@ -1,10 +1,11 @@
 "use client";
-import React, { useState } from 'react';
+import React, { useState, Suspense } from 'react'; // Tambah Suspense
 import { useSearchParams, useRouter } from 'next/navigation';
 import { authApi } from '@/features/auth/services/authApi';
 import { Loader2, KeyRound } from 'lucide-react';
 
-export default function ResetPasswordPage() {
+// 1. Pindahkan logika utama ke dalam sub-komponen
+function ResetPasswordContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const token = searchParams.get('token');
@@ -66,5 +67,18 @@ export default function ResetPasswordPage() {
         </form>
       </div>
     </div>
+  );
+}
+
+// 2. Export utama yang membungkus sub-komponen dengan Suspense
+export default function ResetPasswordPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-zinc-50 flex items-center justify-center">
+        <Loader2 className="animate-spin text-blue-500" size={40} />
+      </div>
+    }>
+      <ResetPasswordContent />
+    </Suspense>
   );
 }
