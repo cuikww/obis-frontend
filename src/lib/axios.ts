@@ -1,16 +1,20 @@
 import axios from 'axios';
-import Cookies from 'js-cookie'; // Tambahkan ini
+import Cookies from 'js-cookie';
 
 export const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://lalobus.online:8080',
+  // Jangan gunakan fallback HTTP hardcoded untuk produksi
+  baseURL: process.env.NEXT_PUBLIC_API_URL, 
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// Interceptor Request
+// Tambahkan pengecekan log (opsional untuk debugging)
+if (!process.env.NEXT_PUBLIC_API_URL) {
+  console.warn("PERINGATAN: NEXT_PUBLIC_API_URL tidak terdeteksi!");
+}
+
 api.interceptors.request.use((config) => {
-  // Ambil token dari Cookie (lebih cepat & sinkron dibanding localStorage/Zustand saat login)
   const token = Cookies.get('token');
   
   if (token) {
