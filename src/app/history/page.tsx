@@ -7,9 +7,10 @@ import { customerApi } from '@/features/customer/services/customerApi';
 import { 
   Loader2, Download, Bus, MapPin, CalendarClock, 
   Ban, Star, X, Eye, AlertCircle, CheckCircle2, 
-  Home, User // ✅ Tambahkan icon Home dan User
+  Home, User, MessageSquare, Ticket, ArrowLeft, LogOut
 } from 'lucide-react';
 import QRCode from 'react-qr-code';
+import AlertModal from '@/components/ui/AlertModal';
 
 const formatRupiah = (price?: number) => {
   if (!price) return 'Rp 0';
@@ -40,6 +41,11 @@ export default function OrderHistoryPage() {
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
 
   const [previewProof, setPreviewProof] = useState<string | null>(null);
+
+  // STATE UNTUK ALERT CUSTOM
+  const [alertConfig, setAlertConfig] = useState<{isOpen: boolean, title: string, message: string, type: 'success'|'error'|'info'}>({ 
+    isOpen: false, title: '', message: '', type: 'info' 
+  });
 
   useEffect(() => {
     setIsHydrated(true);
@@ -85,11 +91,11 @@ export default function OrderHistoryPage() {
     setIsSubmittingReview(true);
     try {
       await customerApi.createReview({ poBusId: reviewModal.poBusId, rating: reviewForm.rating, comment: reviewForm.comment });
-      alert("✅ Terima kasih! Ulasan Anda berhasil dikirim.");
+      setAlertConfig({ isOpen: true, title: 'Berhasil', message: 'Terima kasih! Ulasan Anda berhasil dikirim.', type: 'success' });
       setReviewModal({ isOpen: false, poBusId: '', poName: '' });
       setReviewForm({ rating: 5, comment: '' });
     } catch (error: any) {
-      alert(error.response?.data?.message || "Gagal mengirim ulasan.");
+      setAlertConfig({ isOpen: true, title: 'Gagal', message: error.response?.data?.message || 'Gagal mengirim ulasan.', type: 'error' });
     } finally {
       setIsSubmittingReview(false);
     }
@@ -106,6 +112,8 @@ export default function OrderHistoryPage() {
   return (
     <div className="min-h-screen bg-zinc-50 text-black font-sans flex flex-col">
       
+      <AlertModal {...alertConfig} onClose={() => setAlertConfig({ ...alertConfig, isOpen: false })} />
+
       {/* MODAL BUKTI TRANSFER (CUSTOMER) */}
       {previewProof && (
         <div className="fixed inset-0 bg-black/95 z-200 flex items-center justify-center p-4">
@@ -170,32 +178,50 @@ export default function OrderHistoryPage() {
         </div>
       )}
 
-      {/* ✅ NAVBAR DIPERBARUI: Navigasi Lengkap & Responsif */}
+      {/* NAVBAR KONSISTEN */}
       <nav className="h-20 bg-white border-b-4 border-black px-6 md:px-10 flex justify-between items-center sticky top-0 z-50">
-        <Link href="/" className="text-2xl md:text-3xl font-black tracking-tighter italic uppercase hover:text-yellow-500 transition-colors">
-          LaloBus
-        </Link>
+        <div className="flex items-center gap-4">
+          <button onClick={() => router.back()} className="p-2 hover:bg-zinc-100 rounded-full border-2 border-transparent hover:border-black transition-all">
+            <ArrowLeft size={24}/>
+          </button>
+          <Link href="/" className="font-black text-2xl tracking-tighter uppercase italic hidden md:block hover:text-yellow-500 transition-colors">LaloBus</Link>
+        </div>
         <div className="flex items-center gap-3">
           <Link href="/" className="px-4 py-2.5 bg-white border-2 border-black rounded-xl font-black text-[10px] md:text-xs uppercase hover:bg-yellow-400 transition-all shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:translate-y-1 active:shadow-none flex items-center gap-2">
             <Home size={16} /> <span className="hidden md:inline">Beranda</span>
           </Link>
-          <Link href="/profile" className="px-4 py-2.5 bg-black text-white border-2 border-black rounded-xl font-black text-[10px] md:text-xs uppercase hover:bg-yellow-400 hover:text-black transition-all shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:translate-y-1 active:shadow-none flex items-center gap-2">
-            <User size={16} /> <span className="hidden md:inline">Profil</span>
-          </Link>
+          <button onClick={() => {
+            if (confirm("Apakah Anda yakin ingin keluar dari LaloBus?")) {
+              useAuthStore.getState().logout();
+              window.location.href = '/';
+            }
+          }} className="px-4 py-2 bg-white text-red-600 border-2 border-black rounded-lg font-black text-[10px] md:text-xs uppercase hover:bg-red-500 hover:text-white transition-all shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] flex items-center gap-2 active:translate-y-1 active:shadow-none">
+            <LogOut size={14} /> <span className="hidden md:inline">Keluar</span>
+          </button>
         </div>
       </nav>
 
       <div className="flex flex-1 overflow-hidden">
-        {/* SIDEBAR NAVIGATION (Hanya tampil di Desktop) */}
+        {/* SIDEBAR NAVIGATION */}
+        {/* SIDEBAR KONSISTEN (Pesanan Saya Aktif) */}
         <aside className="w-64 bg-white border-r-4 border-black py-8 hidden md:flex flex-col gap-2 h-[calc(100vh-5rem)] sticky top-20">
           <div className="px-6 mb-4">
-            <p className="text-[10px] font-black uppercase text-zinc-400 tracking-widest">Akun Saya</p>
+            <p className="text-[10px] font-black uppercase text-zinc-400 tracking-widest">Menu Akun</p>
           </div>
-          <button className="text-left pl-6 pr-4 py-3 bg-yellow-400 border-r-8 border-black font-black uppercase italic text-sm">
-            Pesanan Saya
+          
+          {/* MENU 1: PESANAN SAYA (AKTIF KUNING) */}
+          <button className="text-left pl-6 pr-4 py-4 bg-yellow-400 border-r-8 border-black font-black uppercase italic text-sm flex items-center gap-3 w-full">
+            <Ticket size={16} /> Pesanan Saya
           </button>
-          <Link href="/profile" className="pl-6 pr-4 py-3 font-bold text-zinc-500 uppercase text-xs hover:text-black hover:bg-zinc-50 transition-colors">
-            Profil
+          
+          {/* MENU 2: PROFIL SAYA (TIDAK AKTIF) */}
+          <Link href="/profile" className="pl-6 pr-4 py-4 font-bold text-zinc-500 uppercase text-xs hover:text-black hover:bg-zinc-50 transition-colors flex items-center gap-3">
+            <User size={16} /> Profil Saya
+          </Link>
+          
+          {/* MENU 3: PUSAT BANTUAN (TIDAK AKTIF) */}
+          <Link href="/complaints" className="pl-6 pr-4 py-4 font-bold text-zinc-500 uppercase text-xs hover:text-black hover:bg-zinc-50 transition-colors flex items-center gap-3">
+            <MessageSquare size={16} /> Pusat Bantuan
           </Link>
         </aside>
 

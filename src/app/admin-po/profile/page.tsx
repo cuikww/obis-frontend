@@ -3,17 +3,21 @@ import React, { useEffect, useState } from 'react';
 import { useAuthStore } from '@/features/auth/store/useAuthStore';
 import { poApi } from '@/features/admin-po/services/poApi'; 
 import { supabase } from '@/lib/supabase';
-import { Loader2, Upload, Camera, Building2, MapPin, Phone, ShieldAlert, CheckCircle2, Mail, FileText } from 'lucide-react';
+import { 
+  Loader2, Upload, Camera, Building2, MapPin, 
+  Phone, Mail, FileText, CheckCircle2 
+} from 'lucide-react';
 import { UpdatePORequest } from '@/features/admin-po/types';
 import ImageCropperModal from '@/features/admin-po/components/ImageCropperModal';
+import AlertModal from '@/components/ui/AlertModal';
 
-
+// --- Helper Functions for Image Processing ---
 const createImage = (url: string): Promise<HTMLImageElement> =>
   new Promise((resolve, reject) => {
     const image = new Image();
     image.addEventListener('load', () => resolve(image));
     image.addEventListener('error', (error) => reject(error));
-    image.setAttribute('crossOrigin', 'anonymous'); // Menghindari isu CORS
+    image.setAttribute('crossOrigin', 'anonymous');
     image.src = url;
   });
 
@@ -49,7 +53,6 @@ const getCroppedImg = async (imageSrc: string, pixelCrop: any): Promise<Blob | n
     }, 'image/jpeg', 0.95);
   });
 };
-// ------------------------------------------------------------------
 
 export default function ProfilePOPage() {
   const { user } = useAuthStore();
@@ -57,7 +60,12 @@ export default function ProfilePOPage() {
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
 
-  // STATE UNTUK CROPPER
+  // State untuk Alert Custom
+  const [alertConfig, setAlertConfig] = useState({ 
+    isOpen: false, title: '', message: '', type: 'info' as 'info'|'success'|'error' 
+  });
+
+  // State untuk Cropper
   const [showCropper, setShowCropper] = useState(false);
   const [imageToCrop, setImageToCrop] = useState<string | null>(null);
   const [originalFile, setOriginalFile] = useState<File | null>(null);
@@ -98,13 +106,18 @@ export default function ProfilePOPage() {
     }
   };
 
-  // ✅ LANGKAH 1: Pilih gambar dan ubah jadi Data URL, lalu buka Modal Crop
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (file.size > 2 * 1024 * 1024) {
-      return alert("Ukuran file maksimal 2MB!");
+      setAlertConfig({
+        isOpen: true,
+        title: 'Batas Ukuran File',
+        message: 'Ukuran file maksimal yang diperbolehkan adalah 2MB.',
+        type: 'error'
+      });
+      return;
     }
 
     setOriginalFile(file);
@@ -114,40 +127,39 @@ export default function ProfilePOPage() {
       setImageToCrop(reader.result as string);
       setShowCropper(true);
     };
-    // Reset input value agar bisa pilih file yang sama dua kali
     e.target.value = ''; 
   };
 
-  // ✅ LANGKAH 2: Terima koordinat crop, potong via Canvas, dan upload ke Supabase
   const handleCropComplete = async (croppedAreaPixels: any) => {
     if (!imageToCrop || !originalFile) return;
 
-    setShowCropper(false); // Tutup modal saat proses potong berjalan
+    setShowCropper(false);
     setUploadingLogo(true);
     
     try {
-      // 1. Ekstrak gambar yang terpotong menjadi Blob
       const croppedBlob = await getCroppedImg(imageToCrop, croppedAreaPixels);
       if (!croppedBlob) throw new Error("Gagal memproses potongan gambar.");
 
-      // 2. Ubah Blob kembali menjadi File
       const cleanFileName = originalFile.name.replace(/\s+/g, '-').toLowerCase();
       const fileName = `po-logo-${Date.now()}-${cleanFileName}`;
       const croppedFile = new File([croppedBlob], fileName, { type: 'image/jpeg' });
 
-      // 3. Upload File terpotong ke Supabase
       const { error: uploadError } = await supabase.storage
         .from('po-logos')
         .upload(fileName, croppedFile);
 
       if (uploadError) throw uploadError;
 
-      // 4. Dapatkan URL publik dan update state form
       const { data } = supabase.storage.from('po-logos').getPublicUrl(fileName);
       setFormData(prev => ({ ...prev, logoUrl: data.publicUrl }));
       
     } catch (err: any) {
-      alert("Gagal mengunggah logo: " + err.message);
+      setAlertConfig({
+        isOpen: true,
+        title: 'Kegagalan Unggah',
+        message: 'Terjadi kesalahan saat mengunggah logo: ' + err.message,
+        type: 'error'
+      });
     } finally {
       setUploadingLogo(false);
       setImageToCrop(null);
@@ -162,9 +174,19 @@ export default function ProfilePOPage() {
     setSaving(true);
     try {
       await poApi.updateProfile(poBusId, formData);
-      alert("✅ Profil Perusahaan Otobus berhasil diperbarui!");
+      setAlertConfig({
+        isOpen: true,
+        title: 'Pembaruan Berhasil',
+        message: 'Profil Perusahaan Otobus Anda telah berhasil diperbarui.',
+        type: 'success'
+      });
     } catch (error: any) {
-      alert(error.response?.data?.message || "Gagal menyimpan perubahan profil.");
+      setAlertConfig({
+        isOpen: true,
+        title: 'Pembaruan Gagal',
+        message: error.response?.data?.message || 'Gagal menyimpan perubahan profil.',
+        type: 'error'
+      });
     } finally {
       setSaving(false);
     }
@@ -179,21 +201,23 @@ export default function ProfilePOPage() {
   }
 
   return (
-    <div className="p-6 md:p-10 space-y-8 font-sans bg-zinc-50 min-h-screen text-black">
-      
-      {/* HEADER */}
-      <header className="border-b-4 border-black pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
-        <div>
-          <h2 className="text-4xl font-black uppercase italic tracking-tighter">Profil Perusahaan Otobus</h2>
-          <p className="text-xs font-bold text-zinc-500 mt-2 uppercase tracking-widest">Kelola identitas publik dan kontak PO Anda</p>
-        </div>
+    <div className="p-10 space-y-10 font-sans bg-white min-h-screen text-black">
+      <AlertModal 
+        {...alertConfig} 
+        onClose={() => setAlertConfig({ ...alertConfig, isOpen: false })} 
+      />
+
+      {/* HEADER KONSISTEN DENGAN HALAMAN ASET */}
+      <header className="border-b-4 border-black pb-8 bg-white p-8 rounded-4xl shadow-sm">
+        <h2 className="text-4xl font-black uppercase italic tracking-tighter">Pengaturan PO</h2>
+        <p className="text-xs font-bold text-zinc-500 mt-2 uppercase tracking-widest">Kelola identitas publik dan kontak resmi perusahaan</p>
       </header>
 
       {/* MAIN CONTENT GRID */}
       <div className="flex flex-col lg:flex-row gap-10 items-start">
         
         {/* SIDEBAR KIRI: UPLOAD LOGO */}
-        <div className="w-full lg:w-72 bg-white border-4 border-black rounded-[30px] p-8 shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] flex flex-col items-center text-center shrink-0">
+        <div className="w-full lg:w-72 bg-white border-4 border-black rounded-4xl p-8 shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] flex flex-col items-center text-center shrink-0">
           <div className="relative group cursor-pointer mb-6">
             <div className="w-40 h-40 rounded-full border-4 border-black overflow-hidden bg-zinc-100 flex items-center justify-center shadow-inner relative">
               {formData.logoUrl ? (
@@ -211,7 +235,6 @@ export default function ProfilePOPage() {
                     <span className="text-[10px] font-black uppercase tracking-widest">Ganti Logo</span>
                   </>
                 )}
-                {/* Panggil handleFileSelect, BUKAN handleLogoUpload */}
                 <input type="file" className="hidden" accept="image/png, image/jpeg" onChange={handleFileSelect} disabled={uploadingLogo} />
               </label>
             </div>
@@ -220,16 +243,15 @@ export default function ProfilePOPage() {
           <label className="w-full bg-black text-white px-4 py-3 rounded-xl font-black text-xs uppercase cursor-pointer hover:bg-yellow-400 hover:text-black transition-colors border-2 border-black flex justify-center items-center gap-2">
              {uploadingLogo ? <Loader2 className="animate-spin size-4" /> : <Upload size={16} />}
              Ubah Logo
-             {/* Panggil handleFileSelect, BUKAN handleLogoUpload */}
              <input type="file" className="hidden" accept="image/png, image/jpeg" onChange={handleFileSelect} disabled={uploadingLogo} />
           </label>
-          <p className="text-[10px] font-bold text-zinc-400 mt-3 uppercase tracking-widest">JPG/PNG Max 2MB</p>
+          <p className="text-[10px] font-bold text-zinc-400 mt-3 uppercase tracking-widest italic">JPG atau PNG Maksimal 2MB</p>
         </div>
 
         {/* KONTEN KANAN: FORM INFORMASI UMUM */}
         <div className="flex-1 w-full flex flex-col gap-8">
           
-          <form onSubmit={handleSaveProfile} className="bg-white border-4 border-black rounded-[30px] shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] overflow-hidden">
+          <form onSubmit={handleSaveProfile} className="bg-white border-4 border-black rounded-4xl shadow-[12px_12px_0px_0px_rgba(0,0,0,1)] overflow-hidden">
             <div className="bg-yellow-400 p-6 border-b-4 border-black">
               <h3 className="font-black uppercase italic text-xl flex items-center gap-2">
                 <Building2 size={20} /> Informasi Umum
@@ -245,24 +267,24 @@ export default function ProfilePOPage() {
                   value={formData.name}
                   onChange={(e) => setFormData({...formData, name: e.target.value})}
                   className="w-full p-4 border-2 border-black rounded-xl font-bold text-black outline-none focus:bg-yellow-50 transition-colors"
-                  placeholder="Misal: PO Sinar Jaya"
+                  placeholder="Contoh: PO Sinar Jaya"
                 />
               </div>
 
               <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase text-zinc-500 tracking-widest ml-1 flex items-center gap-1.5"><FileText size={12}/> Deskripsi Singkat (Untuk Customer)</label>
+                <label className="text-[10px] font-black uppercase text-zinc-500 tracking-widest ml-1 flex items-center gap-1.5"><FileText size={12}/> Deskripsi Singkat</label>
                 <textarea 
                   required rows={2}
                   value={formData.description}
                   onChange={(e) => setFormData({...formData, description: e.target.value})}
                   className="w-full p-4 border-2 border-black rounded-xl font-bold text-black outline-none focus:bg-yellow-50 transition-colors resize-none"
-                  placeholder="Melayani perjalanan dengan armada terbaik..."
+                  placeholder="Jelaskan secara singkat mengenai layanan PO Anda..."
                 />
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase text-zinc-500 tracking-widest ml-1 flex items-center gap-1.5"><Phone size={12}/> Telepon Kantor / WA</label>
+                  <label className="text-[10px] font-black uppercase text-zinc-500 tracking-widest ml-1 flex items-center gap-1.5"><Phone size={12}/> Telepon Kantor</label>
                   <input 
                     type="text" required
                     value={formData.contactNumber}
@@ -291,7 +313,7 @@ export default function ProfilePOPage() {
                   value={formData.address}
                   onChange={(e) => setFormData({...formData, address: e.target.value})}
                   className="w-full p-4 border-2 border-black rounded-xl font-bold text-black outline-none focus:bg-yellow-50 transition-colors resize-none"
-                  placeholder="Alamat lengkap garasi/kantor pusat..."
+                  placeholder="Alamat lengkap garasi atau kantor pusat..."
                 />
               </div>
 
@@ -314,11 +336,11 @@ export default function ProfilePOPage() {
         </div>
       </div>
 
-      {/* ✅ MODAL CROPPER */}
+      {/* MODAL CROPPER */}
       {showCropper && imageToCrop && (
         <ImageCropperModal
           image={imageToCrop}
-          variant="round" // Bentuk Bulat sesuai desain
+          variant="round" 
           onCropComplete={handleCropComplete}
           onClose={() => {
             setShowCropper(false);

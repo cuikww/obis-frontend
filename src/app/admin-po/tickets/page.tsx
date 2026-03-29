@@ -9,6 +9,8 @@ import {
   Loader2, ArrowRight, User, Phone, Banknote, X, Filter, Edit2, Trash2, MapPin, Clock, Info, Ticket, RefreshCcw
 } from 'lucide-react';
 import { format } from 'date-fns';
+// Tambahkan ini di bagian atas bersama import lainnya
+import AlertModal from '@/components/ui/AlertModal';
 
 export default function TicketManagementPage() {
   const [mounted, setMounted] = useState(false);
@@ -56,6 +58,9 @@ export default function TicketManagementPage() {
 
   const [editTicketModal, setEditTicketModal] = useState<{isOpen: boolean, data: any}>({ isOpen: false, data: null });
   const [ticketEditForm, setTicketEditForm] = useState({ passengerName: '', seatNumber: '' });
+  const [alertConfig, setAlertConfig] = useState<{isOpen: boolean, title: string, message: string, type: 'success'|'error'|'info'}>({ 
+  isOpen: false, title: '', message: '', type: 'info' 
+});
 
   useEffect(() => {
     setMounted(true);
@@ -175,117 +180,162 @@ const filteredAndSortedTrips = useMemo(() => {
   };
 
 const handleUpdateStatus = async (newStatus: string) => {
-    if (!selectedTripDetails) return;
+  if (!selectedTripDetails) return;
 
-    // Tambahkan alert konfirmasi khusus untuk CANCELLED
-    if (newStatus === 'CANCELLED') {
-      const totalBooked = manifestData?.totalPassengers || manifestData?.passengerManifest?.length || 0;
-      if (totalBooked > 0) {
-        alert("⚠️ PERHATIAN: Masih ada penumpang di perjalanan ini. Harap batalkan tiket mereka (refund) terlebih dahulu sebelum membatalkan jadwal.");
-        return; // Hentikan proses jika ada penumpang
-      }
-      
-      const confirmCancel = confirm("Anda yakin ingin membatalkan jadwal perjalanan ini? Tindakan ini tidak dapat diurungkan.");
-      if (!confirmCancel) return;
-    }
-
-    try {
-      setIsSubmitting(true);
-      await tripApi.updateStatus(selectedTripDetails.id, newStatus);
-      
-      // Update state lokal agar UI langsung berubah tanpa perlu fetch ulang semua data
-      setSelectedTripDetails({ ...selectedTripDetails, status: newStatus });
-      
-      // Fetch ulang data utama di background
-      loadInitialData();
-      
-      alert(`✅ Status berhasil diubah menjadi ${newStatus}`);
-    } catch (err: any) {
-      alert(err.response?.data?.message || "Gagal memperbarui status perjalanan.");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleDeleteTrip = async (id: string) => {
+  if (newStatus === 'CANCELLED') {
     const totalBooked = manifestData?.totalPassengers || manifestData?.passengerManifest?.length || 0;
     if (totalBooked > 0) {
-      alert("⚠️ TINDAKAN DITOLAK: Tidak dapat menghapus jadwal yang sudah memiliki penumpang aktif.");
+      setAlertConfig({
+        isOpen: true,
+        title: 'Tindakan Ditolak',
+        message: 'Masih ada penumpang di perjalanan ini. Harap proses pembatalan tiket mereka terlebih dahulu.',
+        type: 'error'
+      });
       return;
     }
-    if (confirm("Hapus jadwal perjalanan ini secara permanen?")) {
-      try {
-        await tripApi.delete(id);
-        setSelectedTripDetails(null);
-        await loadInitialData();
-      } catch (err) {
-        alert("Terjadi kesalahan teknis saat menghapus jadwal.");
-      }
-    }
-  };
+    
+    const confirmCancel = confirm("Anda yakin ingin membatalkan jadwal perjalanan ini? Tindakan ini tidak dapat diurungkan.");
+    if (!confirmCancel) return;
+  }
 
-  const handleSaveTrip = async (e: React.FormEvent) => {
-    e.preventDefault();
+  try {
     setIsSubmitting(true);
-    try {
-      const payload = {
-        ...formData,
-        departureTime: new Date(formData.departureTime).toISOString(),
-        arrivalTime: new Date(formData.arrivalTime).toISOString(),
-        basePrice: Number(formData.basePrice)
-      };
+    await tripApi.updateStatus(selectedTripDetails.id, newStatus);
+    setSelectedTripDetails({ ...selectedTripDetails, status: newStatus });
+    loadInitialData();
+    
+    setAlertConfig({
+      isOpen: true,
+      title: 'Berhasil',
+      message: `Status perjalanan berhasil diperbarui menjadi ${newStatus}.`,
+      type: 'success'
+    });
+  } catch (err: any) {
+    setAlertConfig({
+      isOpen: true,
+      title: 'Gagal',
+      message: err.response?.data?.message || "Gagal memperbarui status perjalanan.",
+      type: 'error'
+    });
+  } finally {
+    setIsSubmitting(false);
+  }
+};
 
-      if (editingTripId) {
-        await tripApi.update(editingTripId, payload);
-      } else {
-        await tripApi.create(payload);
-      }
-      
-      setIsModalOpen(false);
-      setEditingTripId(null);
+const handleDeleteTrip = async (id: string) => {
+  const totalBooked = manifestData?.totalPassengers || manifestData?.passengerManifest?.length || 0;
+  if (totalBooked > 0) {
+    setAlertConfig({
+      isOpen: true,
+      title: 'Tindakan Ditolak',
+      message: 'Tidak dapat menghapus jadwal yang sudah memiliki penumpang aktif.',
+      type: 'error'
+    });
+    return;
+  }
+  if (confirm("Hapus jadwal perjalanan ini secara permanen?")) {
+    try {
+      await tripApi.delete(id);
+      setSelectedTripDetails(null);
       await loadInitialData();
-    } catch (err: any) {
-      alert(err.response?.data?.message || "Gagal menyimpan.");
-    } finally {
-      setIsSubmitting(false);
+      setAlertConfig({
+        isOpen: true,
+        title: 'Berhasil',
+        message: 'Jadwal perjalanan berhasil dihapus.',
+        type: 'success'
+      });
+    } catch (err) {
+      setAlertConfig({
+        isOpen: true,
+        title: 'Gagal',
+        message: 'Terjadi kesalahan teknis saat menghapus jadwal.',
+        type: 'error'
+      });
     }
-  };
+  }
+};
 
-  const handleOfflineSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!offlineForm.tripId) return alert("Silakan pilih Jadwal Trip terlebih dahulu.");
-    if (!offlineForm.seatNumber) return alert("Silakan pilih kursi penumpang pada denah.");
+const handleSaveTrip = async (e: React.FormEvent) => {
+  e.preventDefault();
+  setIsSubmitting(true);
+  try {
+    const payload = {
+      ...formData,
+      departureTime: new Date(formData.departureTime).toISOString(),
+      arrivalTime: new Date(formData.arrivalTime).toISOString(),
+      basePrice: Number(formData.basePrice)
+    };
 
-    setIsSubmitting(true);
-    try {
-      const payload = {
-        tripId: offlineForm.tripId,
-        contactEmail: offlineForm.contactEmail,
-        contactPhone: offlineForm.contactPhone,
-        passengers: [{
-          name: offlineForm.passengerName,
-          age: offlineForm.passengerAge,
-          seatNumber: offlineForm.seatNumber
-        }]
-      };
-
-      await bookingApi.createOffline(payload);
-      alert("✅ Booking Kasir (Offline) berhasil dicetak!");
-      
-      // Update state kursi terisi agar tidak bisa di-klik lagi secara instan
-      setOfflineBookedSeats([...offlineBookedSeats, offlineForm.seatNumber]);
-      
-      setOfflineForm({ ...offlineForm, passengerName: '', seatNumber: '', contactPhone: '' });
-      
-      if (selectedTripDetails?.id === offlineForm.tripId) {
-        handleViewDetails(selectedTripDetails);
-      }
-    } catch (err: any) {
-      alert(err.response?.data?.message || "Gagal membuat booking offline. Cek kursi/data Anda.");
-    } finally {
-      setIsSubmitting(false);
+    if (editingTripId) {
+      await tripApi.update(editingTripId, payload);
+    } else {
+      await tripApi.create(payload);
     }
-  };
+    
+    setIsModalOpen(false);
+    setEditingTripId(null);
+    await loadInitialData();
+    setAlertConfig({
+      isOpen: true,
+      title: 'Berhasil',
+      message: 'Data perjalanan berhasil disimpan.',
+      type: 'success'
+    });
+  } catch (err: any) {
+    setAlertConfig({
+      isOpen: true,
+      title: 'Gagal',
+      message: err.response?.data?.message || "Gagal menyimpan data.",
+      type: 'error'
+    });
+  } finally {
+    setIsSubmitting(false);
+  }
+};
+
+const handleOfflineSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();
+  if (!offlineForm.tripId) return setAlertConfig({ isOpen: true, title: 'Perhatian', message: 'Silakan pilih jadwal terlebih dahulu.', type: 'info' });
+  if (!offlineForm.seatNumber) return setAlertConfig({ isOpen: true, title: 'Perhatian', message: 'Silakan pilih nomor kursi pada denah.', type: 'info' });
+
+  setIsSubmitting(true);
+  try {
+    const payload = {
+      tripId: offlineForm.tripId,
+      contactEmail: offlineForm.contactEmail,
+      contactPhone: offlineForm.contactPhone,
+      passengers: [{
+        name: offlineForm.passengerName,
+        age: offlineForm.passengerAge,
+        seatNumber: offlineForm.seatNumber
+      }]
+    };
+
+    await bookingApi.createOffline(payload);
+    setAlertConfig({
+      isOpen: true,
+      title: 'Berhasil',
+      message: 'Tiket kasir berhasil diterbitkan.',
+      type: 'success'
+    });
+    
+    setOfflineBookedSeats([...offlineBookedSeats, offlineForm.seatNumber]);
+    setOfflineForm({ ...offlineForm, passengerName: '', seatNumber: '', contactPhone: '' });
+    
+    if (selectedTripDetails?.id === offlineForm.tripId) {
+      handleViewDetails(selectedTripDetails);
+    }
+  } catch (err: any) {
+    setAlertConfig({
+      isOpen: true,
+      title: 'Gagal',
+      message: err.response?.data?.message || "Gagal membuat booking offline. Periksa kembali ketersediaan kursi.",
+      type: 'error'
+    });
+  } finally {
+    setIsSubmitting(false);
+  }
+}; 
 
   const handleDeleteTicket = async (ticketId: string) => {
     if (confirm("Kosongkan kursi ini dari penumpang? (Aksi tidak dapat dibatalkan)")) {
@@ -392,6 +442,7 @@ const handleUpdateStatus = async (newStatus: string) => {
 
     return (
       <div className="p-6 bg-zinc-50 border-4 border-black rounded-3xl max-h-80 overflow-y-auto custom-scrollbar relative">
+        
         {/* Setir Sopir (Visuals) */}
         <div className="flex justify-end mb-6 border-b-4 border-zinc-200 pb-4">
            <div className="w-12 h-12 rounded-full border-4 border-zinc-300 flex items-center justify-center">
@@ -407,6 +458,10 @@ const handleUpdateStatus = async (newStatus: string) => {
 
   return (
     <div className="p-10 space-y-8 font-sans bg-white min-h-screen text-black">
+      <AlertModal 
+      {...alertConfig} 
+      onClose={() => setAlertConfig({ ...alertConfig, isOpen: false })} 
+    />
       <style jsx global>{`
         @media print {
           body * { visibility: hidden; }

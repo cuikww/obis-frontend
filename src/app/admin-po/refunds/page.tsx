@@ -7,6 +7,7 @@ import {
   CheckCircle, XCircle, Loader2, Ban, 
   Upload, Image as ImageIcon, Copy, X, FileText, Eye, History 
 } from 'lucide-react';
+import AlertModal from '@/components/ui/AlertModal';
 
 export default function AdminRefundPage() {
   const [refundRequests, setRefundRequests] = useState<any[]>([]);
@@ -24,7 +25,9 @@ export default function AdminRefundPage() {
   const [rejectionReason, setRejectionReason] = useState('');
   const [proofUrl, setProofUrl] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
-
+  const [alertConfig, setAlertConfig] = useState<{isOpen: boolean, title: string, message: string, type: 'success'|'error'|'info'}>({ 
+  isOpen: false, title: '', message: '', type: 'info' 
+});
   useEffect(() => { 
     fetchRefundRequests(); 
   }, []);
@@ -79,49 +82,50 @@ export default function AdminRefundPage() {
       const { data } = supabase.storage.from('refund-proofs').getPublicUrl(fileName);
       setProofUrl(data.publicUrl);
     } catch (err: any) {
-      alert("Gagal unggah: " + err.message);
-    } finally {
+  setAlertConfig({ isOpen: true, title: 'Kegagalan Unggah', message: 'Gagal mengunggah file: ' + err.message, type: 'error' });
+}finally {
       setIsUploading(false);
     }
   };
 
   const handleConfirmApprove = async () => {
-    if (!proofUrl) return alert("Wajib unggah bukti transfer!");
-    setIsSubmitting(true);
-    try {
-      await bookingApi.processRefund(approveModal.data.bookingCode, { 
-        decision: 'APPROVE', 
-        proofUrl: proofUrl 
-      });
-      alert("✅ Refund disetujui!");
-      setApproveModal({ isOpen: false, data: null });
-      setProofUrl(null);
-      fetchRefundRequests();
-    } catch (err: any) {
-      alert(err.response?.data?.message || "Gagal memproses.");
-    } finally { 
-      setIsSubmitting(false); 
-    }
-  };
+  if (!proofUrl) return setAlertConfig({ isOpen: true, title: 'Perhatian', message: 'Wajib mengunggah bukti transfer sebelum menyetujui.', type: 'error' });
+  setIsSubmitting(true);
+  try {
+    await bookingApi.processRefund(approveModal.data.bookingCode, { 
+      decision: 'APPROVE', 
+      proofUrl: proofUrl 
+    });
+    setAlertConfig({ isOpen: true, title: 'Berhasil', message: 'Pengajuan refund telah disetujui dan diproses.', type: 'success' });
+    setApproveModal({ isOpen: false, data: null });
+    setProofUrl(null);
+    fetchRefundRequests();
+  } catch (err: any) {
+    setAlertConfig({ isOpen: true, title: 'Gagal', message: err.response?.data?.message || 'Gagal memproses pengembalian dana.', type: 'error' });
+  } finally { 
+    setIsSubmitting(false); 
+  }
+};
 
   const handleConfirmReject = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    try {
-      await bookingApi.processRefund(rejectModal.bookingCode, { decision: 'REJECT', rejectionReason });
-      alert("Refund berhasil ditolak.");
-      setRejectModal({ isOpen: false, bookingCode: '' });
-      setRejectionReason('');
-      fetchRefundRequests();
-    } catch (err: any) {
-      alert(err.response?.data?.message || "Gagal memproses penolakan.");
-    } finally { 
-      setIsSubmitting(false); 
-    }
-  };
+  e.preventDefault();
+  setIsSubmitting(true);
+  try {
+    await bookingApi.processRefund(rejectModal.bookingCode, { decision: 'REJECT', rejectionReason });
+    setAlertConfig({ isOpen: true, title: 'Berhasil', message: 'Pengajuan refund telah ditolak.', type: 'success' });
+    setRejectModal({ isOpen: false, bookingCode: '' });
+    setRejectionReason('');
+    fetchRefundRequests();
+  } catch (err: any) {
+    setAlertConfig({ isOpen: true, title: 'Gagal', message: err.response?.data?.message || 'Gagal memproses penolakan.', type: 'error' });
+  } finally { 
+    setIsSubmitting(false); 
+  }
+};
 
   return (
     <div className="p-10 space-y-8 font-sans bg-white min-h-screen text-black">
+      <AlertModal {...alertConfig} onClose={() => setAlertConfig({ ...alertConfig, isOpen: false })} />
       
       {/* MODAL LIHAT BUKTI TRANSFER (Untuk Tab Riwayat) */}
       {previewModal.isOpen && (
@@ -276,11 +280,14 @@ export default function AdminRefundPage() {
                  <p className="text-[8px] font-black uppercase text-zinc-400 mb-2 tracking-widest">Alasan & Rekening Pelanggan:</p>
                  <p className="font-bold text-sm leading-relaxed mb-4">{req.refundReason}</p>
                  <button 
-                   onClick={() => { navigator.clipboard.writeText(req.refundReason); alert("Data rekening disalin ke clipboard!"); }}
-                   className="flex items-center justify-center w-full gap-2 text-[10px] font-black uppercase bg-white text-black px-3 py-2.5 rounded-xl hover:bg-yellow-400 transition-all active:scale-95"
-                 >
-                   <Copy size={14}/> Salin Nomor Rekening
-                 </button>
+  onClick={() => { 
+    navigator.clipboard.writeText(req.refundReason); 
+    setAlertConfig({ isOpen: true, title: 'Berhasil', message: 'Data rekening telah disalin ke clipboard.', type: 'success' });
+  }}
+  className="flex items-center justify-center w-full gap-2 text-[10px] font-black uppercase bg-white text-black px-3 py-2.5 rounded-xl hover:bg-yellow-400 transition-all active:scale-95"
+>
+  <Copy size={14}/> Salin Nomor Rekening
+</button>
               </div>
 
               <div className="flex gap-4">

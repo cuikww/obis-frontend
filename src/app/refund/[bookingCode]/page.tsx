@@ -1,19 +1,17 @@
 "use client";
-import React, { useEffect, useState, use } from 'react'; // 1. Tambahkan 'use'
+import React, { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { customerApi } from '@/features/customer/services/customerApi';
 import { ArrowLeft, Loader2, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
+import AlertModal from '@/components/ui/AlertModal';
 
-// 2. Definisi interface Params
 interface PageProps {
   params: Promise<{ bookingCode: string }>;
 }
 
 export default function RefundRequestPage({ params }: PageProps) {
   const router = useRouter();
-  
-  // 3. Bongkar params menggunakan React.use()
   const unwrappedParams = use(params);
   const bookingCode = unwrappedParams.bookingCode;
 
@@ -21,6 +19,11 @@ export default function RefundRequestPage({ params }: PageProps) {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+
+  // STATE UNTUK ALERT CUSTOM
+  const [alertConfig, setAlertConfig] = useState<{isOpen: boolean, title: string, message: string, type: 'success'|'error'|'info'}>({ 
+    isOpen: false, title: '', message: '', type: 'info' 
+  });
 
   // Form State
   const [reason, setReason] = useState('Ingin mengubah jadwal');
@@ -34,7 +37,7 @@ export default function RefundRequestPage({ params }: PageProps) {
         .then(setBooking)
         .catch((err) => {
           console.error("Error Fetching:", err);
-          alert("Gagal memuat detail pesanan.");
+          setAlertConfig({ isOpen: true, title: 'Kesalahan Sistem', message: 'Gagal memuat detail pesanan.', type: 'error' });
         })
         .finally(() => setLoading(false));
     }
@@ -45,7 +48,7 @@ export default function RefundRequestPage({ params }: PageProps) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!bankName || !bankAccount || !accountName) {
-      return alert("Harap lengkapi data rekening untuk pengembalian dana.");
+      return setAlertConfig({ isOpen: true, title: 'Perhatian', message: 'Harap lengkapi data rekening untuk pengembalian dana.', type: 'error' });
     }
 
     setSubmitting(true);
@@ -55,7 +58,7 @@ export default function RefundRequestPage({ params }: PageProps) {
       await customerApi.requestRefund(bookingCode, combinedReason);
       setSuccess(true);
     } catch (error: any) {
-      alert(error.response?.data?.message || "Gagal mengajukan refund.");
+      setAlertConfig({ isOpen: true, title: 'Pengajuan Gagal', message: error.response?.data?.message || 'Gagal mengajukan refund.', type: 'error' });
     } finally {
       setSubmitting(false);
     }
@@ -63,9 +66,9 @@ export default function RefundRequestPage({ params }: PageProps) {
 
   if (loading) return <div className="min-h-screen flex items-center justify-center font-black animate-pulse">MEMUAT DATA...</div>;
   
-  // Periksa apakah data booking benar-benar ada
   if (!booking) return (
     <div className="min-h-screen flex flex-col items-center justify-center font-black gap-4">
+      <AlertModal {...alertConfig} onClose={() => setAlertConfig({ ...alertConfig, isOpen: false })} />
       <p>PESANAN #{bookingCode} TIDAK DITEMUKAN</p>
       <Link href="/history" className="text-blue-600 underline">Kembali ke Riwayat</Link>
     </div>
@@ -90,7 +93,9 @@ export default function RefundRequestPage({ params }: PageProps) {
 
   return (
     <div className="min-h-screen bg-zinc-50 font-sans text-black flex flex-col">
-      <nav className="h-20 bg-white border-b-4 border-black px-10 flex items-center sticky top-0 z-50">
+      <AlertModal {...alertConfig} onClose={() => setAlertConfig({ ...alertConfig, isOpen: false })} />
+      
+      <nav className="h-20 bg-white border-b-4 border-black px-6 md:px-10 flex items-center sticky top-0 z-50">
         <Link href="/history" className="flex items-center gap-2 font-black text-sm uppercase hover:text-yellow-600 transition-colors">
           <ArrowLeft size={20} /> Kembali
         </Link>

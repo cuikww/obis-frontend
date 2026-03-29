@@ -1,5 +1,5 @@
 "use client";
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { 
@@ -7,13 +7,17 @@ import {
   MessageSquare, Settings, LogOut, ChevronRight, FileText 
 } from 'lucide-react';
 import { useAuthStore } from '@/features/auth/store/useAuthStore';
+import AlertModal from '@/components/ui/AlertModal';
 
 export default function AdminPOLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, logout } = useAuthStore(); 
+  const [alertConfig, setAlertConfig] = useState({ isOpen: false, title: '', message: '', type: 'info' as 'info'|'success'|'error' });
 
   const handleLogout = () => {
-    if (confirm("Keluar dari sistem LaloBus?")) {
+    // Karena AlertModal kita baru mendukung satu tombol, 
+    // untuk konfirmasi logout sementara tetap menggunakan confirm bawaan agar fungsional
+    if (confirm("Apakah Anda yakin ingin keluar dari sistem LaloBus?")) {
       logout();
       window.location.href = '/login';
     }
@@ -48,9 +52,15 @@ export default function AdminPOLayout({ children }: { children: React.ReactNode 
 
   return (
     <div className="flex min-h-screen bg-white text-black font-sans">
+      <AlertModal 
+        isOpen={alertConfig.isOpen} 
+        title={alertConfig.title} 
+        message={alertConfig.message} 
+        type={alertConfig.type} 
+        onClose={() => setAlertConfig({ ...alertConfig, isOpen: false })} 
+      />
       <aside className="w-72 bg-gray-50 border-r-4 border-black flex flex-col sticky top-0 h-screen">
         <div className="p-8 bg-yellow-400 border-b-4 border-black">
-          {/* NAMA PO DINAMIS */}
           <h1 className="text-2xl font-black italic uppercase tracking-tighter leading-none truncate">
             {user?.name || "LALOBUS"}
           </h1>

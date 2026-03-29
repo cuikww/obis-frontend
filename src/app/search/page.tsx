@@ -4,7 +4,8 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { customerApi } from '@/features/customer/services/customerApi';
 import { TripResponse } from '@/features/customer/types';
 import Link from 'next/link';
-import { X, Bus as BusIcon, Info, ChevronRight, Loader2, Star } from 'lucide-react';
+import { X, Bus as BusIcon, ChevronRight, Loader2, Star, ChevronLeft } from 'lucide-react';
+import AlertModal from '@/components/ui/AlertModal';
 
 // --- 1. KOMPONEN LOGIKA UTAMA ---
 function SearchResultsContent() {
@@ -20,6 +21,11 @@ function SearchResultsContent() {
   });
   const [poStats, setPoStats] = useState<Record<string, { avg: string, count: number }>>({});
 
+  // STATE UNTUK ALERT CUSTOM
+  const [alertConfig, setAlertConfig] = useState<{isOpen: boolean, title: string, message: string, type: 'success'|'error'|'info'}>({ 
+    isOpen: false, title: '', message: '', type: 'info' 
+  });
+
   const originCity = searchParams.get('origin');
   const destinationCity = searchParams.get('destination');
   const date = searchParams.get('date');
@@ -29,7 +35,7 @@ function SearchResultsContent() {
     if (originCity && destinationCity && date) {
       customerApi.searchTrips({ originCity, destinationCity, departureDate: date })
         .then(setTrips)
-        .catch(() => alert("Gagal mencari tiket."))
+        .catch(() => setAlertConfig({ isOpen: true, title: 'Pencarian Gagal', message: 'Gagal mencari tiket. Silakan coba lagi.', type: 'error' }))
         .finally(() => setLoading(false));
     } else {
       router.push('/');
@@ -77,12 +83,14 @@ function SearchResultsContent() {
       setReviewModal({ isOpen: true, poName, reviews: data, loading: false });
     } catch (err) {
       setReviewModal(prev => ({ ...prev, loading: false }));
-      alert("Gagal memuat ulasan.");
+      setAlertConfig({ isOpen: true, title: 'Gagal', message: 'Gagal memuat ulasan pelanggan.', type: 'error' });
     }
   };
 
   return (
     <div className="min-h-screen bg-zinc-50 flex flex-col font-sans text-black">
+      <AlertModal {...alertConfig} onClose={() => setAlertConfig({ ...alertConfig, isOpen: false })} />
+
       {/* MODAL DAFTAR REVIEW */}
       {reviewModal.isOpen && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-200 flex items-center justify-center p-4">
@@ -165,7 +173,6 @@ function SearchResultsContent() {
                 </div>
               </div>
               
-              {/* ✅ INI BAGIAN YANG DIPERBAIKI (TOMBOL LANJUTKAN) ✅ */}
               <button 
                 onClick={() => {
                   localStorage.setItem('selectedTrip', JSON.stringify(selectedTripDetail));
@@ -181,15 +188,20 @@ function SearchResultsContent() {
         </div>
       )}
 
-      {/* NAVBAR */}
-      <nav className="h-20 bg-white border-b-4 border-black px-10 flex justify-between items-center sticky top-0 z-50">
-        <h1 className="text-2xl font-black tracking-tighter italic uppercase">LaloBus</h1>
+      {/* NAVBAR DIPERBARUI DENGAN TOMBOL BACK */}
+      <nav className="h-20 bg-white border-b-4 border-black px-6 md:px-10 flex justify-between items-center sticky top-0 z-50">
+        <div className="flex items-center gap-4">
+           <button onClick={() => router.back()} className="p-2 hover:bg-zinc-100 rounded-full border-2 border-transparent hover:border-black transition-all">
+             <ChevronLeft size={24}/>
+           </button>
+           <h1 className="text-2xl font-black tracking-tighter italic uppercase hidden md:block">LaloBus</h1>
+        </div>
         <div className="flex items-center gap-4 text-right">
           <div>
             <p className="font-black text-sm uppercase">{originCity} &rarr; {destinationCity}</p>
             <p className="text-zinc-500 text-[10px] font-black uppercase italic">{date} • {pax} Penumpang</p>
           </div>
-          <Link href="/" className="px-6 py-2.5 bg-white border-2 border-black rounded-lg font-black text-[10px] uppercase italic hover:bg-yellow-400 transition-all shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">Ubah</Link>
+          <Link href="/" className="px-6 py-2.5 bg-white border-2 border-black rounded-lg font-black text-[10px] uppercase italic hover:bg-yellow-400 transition-all shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:translate-y-1 active:shadow-none">Ubah</Link>
         </div>
       </nav>
 
@@ -215,7 +227,7 @@ function SearchResultsContent() {
               const poRating = poStats[trip.poBus.id]?.avg || 'Baru';
               const poReviewCount = poStats[trip.poBus.id]?.count || 0;
               return (
-                <div key={trip.id} onClick={() => setSelectedTripDetail(trip)} className="bg-white border-4 border-black border-l-16p rounded-[30px] p-8 flex justify-between items-center hover:bg-yellow-50 transition-all cursor-pointer shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
+                <div key={trip.id} onClick={() => setSelectedTripDetail(trip)} className="bg-white border-4 border-black border-l-16 rounded-[30px] p-8 flex justify-between items-center hover:bg-yellow-50 transition-all cursor-pointer shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
                   <div className="flex gap-6 items-center flex-1">
                     <div className="w-20 h-20 bg-white border-4 border-black rounded-full flex items-center justify-center overflow-hidden shrink-0">
                       {trip.poBus.logoUrl ? <img src={trip.poBus.logoUrl} className="w-full h-full object-cover" /> : <span className="font-black text-2xl">{trip.poBus.name.charAt(0)}</span>}

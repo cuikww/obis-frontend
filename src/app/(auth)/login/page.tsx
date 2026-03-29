@@ -8,7 +8,7 @@ import { jwtDecode } from "jwt-decode";
 import { AuthLayout } from "@/features/auth/components/AuthLayout";
 import Link from "next/link";
 import { User } from "@/features/auth/types";
-import { Loader2, KeyRound, Mail } from "lucide-react";
+import { Loader2, KeyRound, Mail, ChevronRight } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -48,18 +48,18 @@ export default function LoginPage() {
 
       router.replace(targetPath);
     } catch (err: any) {
-      setErrorMessage(err.response?.data?.message || "Email atau password tidak sesuai.");
+      setErrorMessage(err.response?.data?.message || "Kredensial yang Anda masukkan tidak sesuai.");
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <AuthLayout title="Masuk Akun" subtitle="Lanjutkan akses ke panel LaloBus.">
+    <AuthLayout title="Masuk Akun" subtitle="Akses kembali layanan transportasi LaloBus.">
       <form onSubmit={handleLogin} className="space-y-5">
         {errorMessage && (
           <div className="bg-red-50 border-2 border-red-600 p-4 rounded-xl mb-4">
-            <p className="text-red-600 text-[10px] font-black uppercase">⚠️ {errorMessage}</p>
+            <p className="text-red-600 text-[10px] font-black uppercase tracking-tight">Kesalahan: {errorMessage}</p>
           </div>
         )}
         
@@ -77,12 +77,12 @@ export default function LoginPage() {
         
         <div className="space-y-2">
           <div className="flex justify-between items-center px-1">
-            <label className="text-[10px] font-black uppercase text-zinc-400">Password</label>
+            <label className="text-[10px] font-black uppercase text-zinc-400">Kata Sandi</label>
             <Link 
               href="/forgot-password" 
               className="text-[10px] font-black uppercase text-blue-600 hover:underline"
             >
-              Lupa Password?
+              Lupa Sandi?
             </Link>
           </div>
           <div className="relative">
@@ -103,13 +103,19 @@ export default function LoginPage() {
           {isLoading ? <Loader2 className="animate-spin" /> : "MASUK KE DASHBOARD"}
         </button>
 
-        <div className="text-center mt-6">
-          <p className="text-sm text-zinc-500 font-bold uppercase text-[10px] tracking-widest">
+        <div className="text-center mt-6 space-y-4">
+          <p className="text-zinc-500 font-bold uppercase text-[10px] tracking-widest">
             Belum punya akun?{" "}
             <Link href="/register" className="text-black underline decoration-2 decoration-yellow-400 hover:text-yellow-600">
               Daftar Sekarang
             </Link>
           </p>
+          
+          <div className="pt-4 border-t-2 border-dashed border-zinc-100">
+             <Link href="/register-admin-po" className="inline-flex items-center gap-2 text-[10px] font-black uppercase text-zinc-400 hover:text-black transition-colors">
+                Aktivasi Akun Mitra PO <ChevronRight size={14} />
+             </Link>
+          </div>
         </div>
       </form>
     </AuthLayout>

@@ -2,9 +2,13 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { complaintApi } from '@/features/admin-super/services/complaintApi';
 import { AdminComplaint } from '@/features/admin-super/types';
-import { Loader2, Search, Filter, MessageSquareWarning, Inbox, CheckCircle2, Clock } from 'lucide-react';
+import { 
+  Loader2, Search, Filter, MessageSquareWarning, Inbox, 
+  CheckCircle2, Clock, Send, AlertCircle 
+} from 'lucide-react';
 import { formatDistanceToNow, isToday } from 'date-fns';
 import { id as localeID } from 'date-fns/locale';
+import AlertModal from '@/components/ui/AlertModal';
 
 export default function SuperAdminComplaintsPage() {
   const [complaints, setComplaints] = useState<AdminComplaint[]>([]);
@@ -16,11 +20,15 @@ export default function SuperAdminComplaintsPage() {
   const [resolveForm, setResolveForm] = useState({ status: 'PENDING', adminResponse: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Alert State
+  const [alertConfig, setAlertConfig] = useState({ 
+    isOpen: false, title: '', message: '', type: 'info' as 'info'|'success'|'error' 
+  });
+
   useEffect(() => {
     fetchComplaints();
   }, []);
 
-  // Update form state whenever a new complaint is selected
   useEffect(() => {
     if (selectedComplaint) {
       setResolveForm({
@@ -35,7 +43,6 @@ export default function SuperAdminComplaintsPage() {
     try {
       const data = await complaintApi.getAll();
       setComplaints(data);
-      // Auto select the first item if none is selected
       if (data.length > 0 && !selectedComplaint) {
         setSelectedComplaint(data[0]);
       }
@@ -54,7 +61,6 @@ export default function SuperAdminComplaintsPage() {
     );
   }, [complaints, searchQuery]);
 
-  // Statistik Ringkasan
   const stats = useMemo(() => {
     const pending = complaints.filter(c => c.status === 'PENDING').length;
     const processing = complaints.filter(c => c.status === 'IN_PROGRESS').length;
@@ -68,9 +74,14 @@ export default function SuperAdminComplaintsPage() {
     setIsSubmitting(true);
     try {
       await complaintApi.resolve(selectedComplaint.id, resolveForm);
-      alert('Tanggapan berhasil disimpan!');
       
-      // Update local state to reflect changes instantly without hard refresh
+      setAlertConfig({
+        isOpen: true,
+        title: 'Tanggapan Terkirim',
+        message: 'Tanggapan resmi berhasil disimpan dan status laporan diperbarui.',
+        type: 'success'
+      });
+      
       setComplaints(prev => prev.map(c => 
         c.id === selectedComplaint.id 
           ? { ...c, status: resolveForm.status as any, adminResponse: resolveForm.adminResponse, updatedAt: new Date().toISOString() } 
@@ -80,7 +91,12 @@ export default function SuperAdminComplaintsPage() {
       setSelectedComplaint(prev => prev ? { ...prev, status: resolveForm.status as any, adminResponse: resolveForm.adminResponse } : null);
 
     } catch (error: any) {
-      alert(error.response?.data?.message || 'Gagal menyimpan tanggapan.');
+      setAlertConfig({
+        isOpen: true,
+        title: 'Gagal Memproses',
+        message: error.response?.data?.message || 'Gagal menyimpan tanggapan admin.',
+        type: 'error'
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -96,8 +112,11 @@ export default function SuperAdminComplaintsPage() {
 
   return (
     <div className="font-sans text-black space-y-8 animate-in fade-in duration-500 min-h-[calc(100vh-5rem)] flex flex-col">
+      <AlertModal 
+        {...alertConfig} 
+        onClose={() => setAlertConfig({ ...alertConfig, isOpen: false })} 
+      />
       
-      {/* HEADER */}
       <header className="border-b-4 border-black pb-4 flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <h1 className="text-4xl font-black uppercase italic tracking-tighter">Pusat Bantuan & Keluhan</h1>
@@ -114,7 +133,6 @@ export default function SuperAdminComplaintsPage() {
         </div>
       </header>
 
-      {/* SUMMARY CARDS */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="p-6 bg-black text-white rounded-3xl border-4 border-black flex justify-between items-center shadow-[6px_6px_0px_0px_rgba(250,204,21,1)]">
             <div className="font-black uppercase tracking-widest text-xs">Perlu Tindakan</div>
@@ -130,10 +148,8 @@ export default function SuperAdminComplaintsPage() {
         </div>
       </div>
 
-      {/* MAIN SPLIT-PANE LAYOUT */}
       <div className="flex flex-col lg:flex-row gap-8 flex-1 h-150">
         
-        {/* LEFT PANE: LIST OF COMPLAINTS */}
         <div className="w-full lg:w-96 bg-zinc-100 border-4 border-black rounded-4xl p-4 flex flex-col gap-4 overflow-hidden shadow-inner shrink-0">
           <div className="px-2 pt-2 pb-4 border-b-4 border-zinc-200 font-black uppercase text-xs tracking-widest text-zinc-400">
             Daftar Antrean ({filteredData.length})
@@ -142,7 +158,6 @@ export default function SuperAdminComplaintsPage() {
           <div className="flex-1 overflow-y-auto custom-scrollbar space-y-3 pr-2">
             {filteredData.length > 0 ? filteredData.map(complaint => {
               const isSelected = selectedComplaint?.id === complaint.id;
-              // Determine status styles
               let statusStyle = "bg-red-500 text-white";
               if (complaint.status === 'IN_PROGRESS') statusStyle = "bg-blue-400 text-white";
               if (complaint.status === 'RESOLVED') statusStyle = "bg-green-400 text-black";
@@ -157,7 +172,6 @@ export default function SuperAdminComplaintsPage() {
                       : 'bg-white border-transparent hover:border-black hover:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]'
                   }`}
                 >
-                  {/* Status Indicator Line */}
                   <div className={`absolute left-0 top-0 bottom-0 w-2 ${statusStyle}`}></div>
                   
                   <div className="pl-2 flex justify-between items-start mb-2">
@@ -181,21 +195,19 @@ export default function SuperAdminComplaintsPage() {
           </div>
         </div>
 
-        {/* RIGHT PANE: COMPLAINT DETAILS & RESPONSE FORM */}
         <div className="flex-1 bg-white border-4 border-black rounded-4xl shadow-[12px_12px_0px_0px_rgba(0,0,0,1)] flex flex-col overflow-hidden">
           {selectedComplaint ? (
             <>
-              {/* Detail Header */}
               <div className="p-6 md:p-8 bg-zinc-50 border-b-4 border-black flex flex-col md:flex-row justify-between items-start gap-4">
                 <div>
                   <div className="flex items-center gap-3 mb-3">
                     <h2 className="text-2xl font-black uppercase italic tracking-tighter line-clamp-3 leading-tight pb-1 pr-2">
-  {selectedComplaint.subject}
-</h2>
+                      {selectedComplaint.subject}
+                    </h2>
                   </div>
                   <div className="flex flex-wrap gap-4 text-xs font-bold text-zinc-600 uppercase tracking-widest">
-                    <span className="flex items-center gap-1"><MessageSquareWarning size={14}/> {selectedComplaint.user?.name} ({selectedComplaint.user?.email})</span>
-                    <span className="flex items-center gap-1"><Clock size={14}/> {new Date(selectedComplaint.createdAt).toLocaleString('id-ID')}</span>
+                    <span className="flex items-center gap-1.5"><MessageSquareWarning size={14} className="text-zinc-400"/> {selectedComplaint.user?.name} ({selectedComplaint.user?.email})</span>
+                    <span className="flex items-center gap-1.5"><Clock size={14} className="text-zinc-400"/> {new Date(selectedComplaint.createdAt).toLocaleString('id-ID')}</span>
                   </div>
                 </div>
                 
@@ -208,16 +220,13 @@ export default function SuperAdminComplaintsPage() {
               </div>
 
               <div className="flex-1 overflow-y-auto custom-scrollbar p-6 md:p-8 flex flex-col">
-                
-                {/* Deskripsi Keluhan */}
                 <div className="space-y-2 mb-8">
-                  <p className="text-[10px] font-black uppercase text-zinc-400 tracking-widest ml-1">Deskripsi Laporan Pelanggan:</p>
-                  <div className="bg-white border-4 border-zinc-200 p-5 rounded-2xl">
-                    <p className="text-sm font-medium leading-relaxed whitespace-pre-wrap">{selectedComplaint.description}</p>
+                  <p className="text-[10px] font-black uppercase text-zinc-400 tracking-widest ml-1">Laporan Pengguna:</p>
+                  <div className="bg-white border-4 border-zinc-200 p-5 rounded-2xl shadow-inner">
+                    <p className="text-sm font-bold text-zinc-700 leading-relaxed whitespace-pre-wrap">{selectedComplaint.description}</p>
                   </div>
                 </div>
 
-                {/* Form Tanggapan Admin */}
                 <form onSubmit={handleResolveSubmit} className="bg-yellow-50 border-4 border-black p-6 rounded-3xl mt-auto space-y-6">
                   <div className="flex items-center gap-2 mb-2">
                     <CheckCircle2 size={18} className="text-yellow-600"/> 
@@ -230,14 +239,14 @@ export default function SuperAdminComplaintsPage() {
                       required rows={4}
                       value={resolveForm.adminResponse}
                       onChange={(e) => setResolveForm({...resolveForm, adminResponse: e.target.value})}
-                      placeholder="Halo, menanggapi keluhan Anda..."
+                      placeholder="Tuliskan tanggapan profesional untuk menindaklanjuti keluhan pengguna..."
                       className="w-full p-4 border-4 border-black rounded-2xl font-bold outline-none focus:bg-white resize-none text-sm transition-colors"
                     />
                   </div>
 
                   <div className="flex flex-col md:flex-row justify-between items-center gap-4 pt-4 border-t-4 border-yellow-200">
                     <div className="w-full md:w-auto flex items-center gap-3">
-                      <span className="text-[10px] font-black uppercase text-zinc-500 tracking-widest shrink-0">Ubah Status:</span>
+                      <span className="text-[10px] font-black uppercase text-zinc-500 tracking-widest shrink-0">Pembaruan Status:</span>
                       <select 
                         value={resolveForm.status} 
                         onChange={(e) => setResolveForm({...resolveForm, status: e.target.value})}
@@ -253,18 +262,17 @@ export default function SuperAdminComplaintsPage() {
                       type="submit" disabled={isSubmitting}
                       className="w-full md:w-auto bg-black text-white px-8 py-4 rounded-xl font-black uppercase italic shadow-[4px_4px_0px_0px_rgba(0,0,0,0.3)] hover:bg-yellow-400 hover:text-black transition-all active:translate-y-1 active:shadow-none flex items-center justify-center gap-2"
                     >
-                      {isSubmitting && <Loader2 className="animate-spin size-4"/>} Kirim & Update Status
+                      {isSubmitting ? <Loader2 className="animate-spin size-4"/> : <Send size={16}/>} Kirim & Update Status
                     </button>
                   </div>
                 </form>
-                
               </div>
             </>
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center text-zinc-400 p-10 text-center">
               <Inbox size={64} className="mb-4 text-zinc-200" />
               <h3 className="text-xl font-black uppercase italic text-zinc-300">Pilih Laporan</h3>
-              <p className="text-xs font-bold mt-2">Pilih salah satu keluhan di daftar sebelah kiri untuk melihat detail dan memberikan tanggapan.</p>
+              <p className="text-xs font-bold mt-2">Silakan pilih keluhan dari daftar antrean untuk memberikan tanggapan.</p>
             </div>
           )}
         </div>

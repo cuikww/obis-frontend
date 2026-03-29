@@ -5,19 +5,19 @@ import { terminalApi } from '@/features/admin-po/services/terminalApi';
 import { Terminal, Region } from '@/features/admin-po/types';
 import { useAuthStore } from '@/features/auth/store/useAuthStore';
 import { MapPin, Plus, Edit2, Trash2, Search, X, Loader2 } from 'lucide-react';
+import AlertModal from '@/components/ui/AlertModal';
 
 export default function TerminalPage() {
   const { user } = useAuthStore();
   const [terminals, setTerminals] = useState<Terminal[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedTerminal, setSelectedTerminal] = useState<Terminal | null>(null);
-
   const [provinces, setProvinces] = useState<Region[]>([]);
   const [regencies, setRegencies] = useState<Region[]>([]);
+  const [alertConfig, setAlertConfig] = useState({ isOpen: false, title: '', message: '', type: 'info' as 'info'|'success'|'error' });
   
   const [formData, setFormData] = useState({
     name: "", address: "", provinceCode: "", provinceName: "", cityCode: "", cityName: ""
@@ -33,20 +33,15 @@ export default function TerminalPage() {
       setLoading(true);
       const data = await terminalApi.getAll();
       setTerminals(data);
-    } catch (err) {
-      console.error("Gagal muat terminal", err);
-    } finally {
-      setLoading(false);
-    }
+    } catch (err) { console.error(err); } 
+    finally { setLoading(false); }
   };
 
   const loadProvinces = async () => {
     try {
       const data = await terminalApi.getProvinces();
       setProvinces(data);
-    } catch (err) {
-      console.error("Gagal muat provinsi", err);
-    }
+    } catch (err) { console.error(err); }
   };
 
   const handleProvinceChange = async (id: string) => {
@@ -87,9 +82,10 @@ export default function TerminalPage() {
     if (!confirm("Hapus terminal ini?")) return;
     try {
       await terminalApi.delete(id);
+      setAlertConfig({ isOpen: true, title: 'Berhasil', message: 'Terminal berhasil dihapus.', type: 'success' });
       loadTerminals();
     } catch (err: any) {
-      alert(err.response?.status === 500 ? "Gagal: Terminal sedang digunakan." : "Terjadi kesalahan.");
+      setAlertConfig({ isOpen: true, title: 'Gagal', message: 'Terminal sedang digunakan dalam jadwal aktif.', type: 'error' });
     }
   };
 
@@ -102,11 +98,12 @@ export default function TerminalPage() {
       } else {
         await terminalApi.create(formData);
       }
+      setAlertConfig({ isOpen: true, title: 'Berhasil', message: 'Data terminal berhasil disimpan.', type: 'success' });
       setIsModalOpen(false);
       loadTerminals();
       resetForm();
     } catch (err: any) {
-      alert(err.response?.data?.message || "Gagal menyimpan.");
+      setAlertConfig({ isOpen: true, title: 'Gagal', message: 'Gagal menyimpan data terminal.', type: 'error' });
     } finally {
       setIsSubmitting(false);
     }
@@ -125,30 +122,35 @@ export default function TerminalPage() {
 
   return (
     <div className="p-10 space-y-10 font-sans text-black">
-<header className="flex justify-between items-end border-b-4 border-black pb-8 bg-white p-8 rounded-4xl shadow-sm">
-  <div>
-    <h2 className="text-4xl font-black uppercase italic tracking-tighter">Aset & Fasilitas</h2>
-    <div className="flex gap-4 mt-6">
-      {/* ACTIVE TAB */}
-      <span className="px-4 py-1 border-2 border-yellow-400 bg-yellow-400 rounded-full text-[10px] font-black uppercase cursor-default shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-        Rute & Terminal
-      </span>
-      {/* INACTIVE TABS */}
-      <Link href="/admin-po/assets/buses" className="px-4 py-1 border-2 border-zinc-200 rounded-full text-[10px] font-black text-zinc-400 uppercase hover:border-black hover:text-black transition-all">
-        Data Bus
-      </Link>
-      <Link href="/admin-po/assets/facilities" className="px-4 py-1 border-2 border-zinc-200 rounded-full text-[10px] font-black text-zinc-400 uppercase hover:border-black hover:text-black transition-all">
-        Fasilitas
-      </Link>
-    </div>
-  </div>
-  <button 
-    onClick={() => { resetForm(); setIsModalOpen(true); }}
-    className="bg-black text-white px-8 py-4 rounded-2xl font-black uppercase italic flex items-center gap-2 hover:bg-yellow-400 hover:text-black transition-all shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] active:scale-95"
-  >
-    <Plus size={20} /> Tambah Terminal
-  </button>
-</header>
+      <AlertModal 
+        isOpen={alertConfig.isOpen} 
+        title={alertConfig.title} 
+        message={alertConfig.message} 
+        type={alertConfig.type} 
+        onClose={() => setAlertConfig({ ...alertConfig, isOpen: false })} 
+      />
+      <header className="flex justify-between items-end border-b-4 border-black pb-8 bg-white p-8 rounded-4xl shadow-sm">
+        <div>
+          <h2 className="text-4xl font-black uppercase italic tracking-tighter">Aset & Fasilitas</h2>
+          <div className="flex gap-4 mt-6">
+            <Link href="/admin-po/assets/buses" className="px-4 py-1 border-2 border-zinc-200 rounded-full text-[10px] font-black text-zinc-400 uppercase hover:border-black hover:text-black transition-all">
+              Data Bus
+            </Link>
+            <span className="px-4 py-1 border-2 border-yellow-400 bg-yellow-400 rounded-full text-[10px] font-black uppercase cursor-default shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
+              Rute & Terminal
+            </span>
+            <Link href="/admin-po/assets/facilities" className="px-4 py-1 border-2 border-zinc-200 rounded-full text-[10px] font-black text-zinc-400 uppercase hover:border-black hover:text-black transition-all">
+              Fasilitas
+            </Link>
+          </div>
+        </div>
+        <button 
+          onClick={() => { resetForm(); setIsModalOpen(true); }}
+          className="bg-black text-white px-8 py-4 rounded-2xl font-black uppercase italic flex items-center gap-2 hover:bg-yellow-400 hover:text-black transition-all shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] active:scale-95"
+        >
+          <Plus size={20} /> Tambah Terminal
+        </button>
+      </header>
 
       <div className="relative max-w-md">
         <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
@@ -228,7 +230,7 @@ export default function TerminalPage() {
               <div className="flex justify-end gap-4 pt-6 border-t-2 border-gray-100">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="px-8 py-4 font-black uppercase text-xs text-zinc-400 hover:text-black">Batal</button>
                 <button type="submit" disabled={isSubmitting} className="bg-black text-white px-10 py-4 rounded-2xl font-black uppercase italic shadow-[4px_4px_0px_0px_rgba(0,0,0,0.2)] hover:bg-yellow-400 hover:text-black transition-all">
-                  {isSubmitting ? <Loader2 className="animate-spin w-4 h-4" /> : 'SIMPAN TERMINAL'}
+                  {isSubmitting ? <Loader2 className="animate-spin w-4 h-4" /> : 'Simpan Terminal'}
                 </button>
               </div>
             </form>

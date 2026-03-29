@@ -6,8 +6,9 @@ import { customerApi } from '@/features/customer/services/customerApi';
 import { useAuthStore } from '@/features/auth/store/useAuthStore';
 import { 
   Loader2, Ticket, CheckCircle2, AlertCircle, 
-  User, Mail, Phone, ArrowRight, Info, ChevronLeft 
+  User, Mail, Phone, ArrowRight, Info, ChevronLeft , ArrowDown
 } from 'lucide-react';
+import AlertModal from '@/components/ui/AlertModal';
 
 export default function BookingPage({ params }: { params: { tripId: string } }) {
   const router = useRouter();
@@ -24,6 +25,7 @@ export default function BookingPage({ params }: { params: { tripId: string } }) 
   const [isVerifying, setIsVerifying] = useState(false);
 
   const [passengers, setPassengers] = useState<{ name: string; age: number | string; seatNumber: string }[]>([]);
+  const [alertConfig, setAlertConfig] = useState<{isOpen: boolean, title: string, message: string, type: 'success'|'error'|'info'}>({ isOpen: false, title: '', message: '', type: 'info' });
 
   useEffect(() => {
     const savedTrip = localStorage.getItem('selectedTrip');
@@ -88,14 +90,12 @@ export default function BookingPage({ params }: { params: { tripId: string } }) 
   const finalTotal = baseTotal - discountAmount;
 
   const handleBooking = async () => {
-    if (selectedSeats.length === 0) return alert("Pilih minimal 1 kursi.");
-    if (passengers.find(p => !p.name || !p.age) || !contactEmail || !contactPhone) return alert("Harap lengkapi semua data penumpang dan kontak.");
+    if (selectedSeats.length === 0) return setAlertConfig({ isOpen: true, title: 'Perhatian', message: 'Pilih minimal 1 kursi.', type: 'error' });
+    if (passengers.find(p => !p.name || !p.age) || !contactEmail || !contactPhone) return setAlertConfig({ isOpen: true, title: 'Perhatian', message: 'Harap lengkapi semua data penumpang dan kontak.', type: 'error' });
 
     try {
       const payload = { 
-        tripId: trip?.id, 
-        contactEmail, 
-        contactPhone,
+        tripId: trip?.id, contactEmail, contactPhone,
         promoCode: appliedPromo ? appliedPromo.code : undefined,
         passengers: passengers.map(p => ({ ...p, age: Number(p.age) })) 
       };
@@ -103,7 +103,7 @@ export default function BookingPage({ params }: { params: { tripId: string } }) 
       if (response?.redirect_url) window.location.href = response.redirect_url;
       else router.push('/history');
     } catch (err: any) {
-      alert("Gagal: " + (err.response?.data?.message || err.message));
+      setAlertConfig({ isOpen: true, title: 'Gagal', message: (err.response?.data?.message || err.message), type: 'error' });
     }
   };
 
@@ -111,6 +111,7 @@ export default function BookingPage({ params }: { params: { tripId: string } }) 
 
   return (
     <div className="min-h-screen bg-zinc-50 flex flex-col font-sans text-black pb-20">
+      <AlertModal {...alertConfig} onClose={() => setAlertConfig({ ...alertConfig, isOpen: false })} />
       <nav className="h-20 bg-white border-b-4 border-black px-6 md:px-10 flex justify-between items-center sticky top-0 z-50">
         <div className="flex items-center gap-4">
            <button onClick={() => router.back()} className="p-2 hover:bg-zinc-100 rounded-full border-2 border-transparent hover:border-black transition-all">
@@ -155,7 +156,12 @@ export default function BookingPage({ params }: { params: { tripId: string } }) 
                   <div className="bg-zinc-900 text-white p-8 rounded-4xl border-4 border-black shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
                     <p className="text-xs font-black uppercase text-zinc-500 tracking-widest mb-1">Kursi Terpilih ({selectedSeats.length})</p>
                     <p className="text-5xl font-black text-yellow-400 italic tracking-tighter">
-                      {selectedSeats.length > 0 ? selectedSeats.sort().join(', ') : '-'}
+                      {selectedSeats.length > 0 && (
+              <div className="flex flex-col items-center justify-center mt-10 animate-bounce text-zinc-400">
+                <p className="text-[10px] font-black uppercase tracking-widest mb-2">Lengkapi Data di Bawah</p>
+                <ArrowDown size={32} />
+              </div>
+            )}
                     </p>
                   </div>
                   <div className="grid grid-cols-2 gap-3 text-[10px] font-black uppercase">
