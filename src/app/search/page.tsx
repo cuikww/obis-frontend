@@ -4,7 +4,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { customerApi } from '@/features/customer/services/customerApi';
 import { TripResponse } from '@/features/customer/types';
 import Link from 'next/link';
-import { X, Bus as BusIcon, ChevronRight, Loader2, Star, ChevronLeft } from 'lucide-react';
+import { X, Bus as BusIcon, ChevronRight, Loader2, Star, ChevronLeft, Filter, ArrowRight } from 'lucide-react';
 import AlertModal from '@/components/ui/AlertModal';
 
 // --- 1. KOMPONEN LOGIKA UTAMA ---
@@ -14,6 +14,7 @@ function SearchResultsContent() {
   const [trips, setTrips] = useState<TripResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [timeFilters, setTimeFilters] = useState<string[]>([]);
+  const [showMobileFilter, setShowMobileFilter] = useState(false);
   
   const [selectedTripDetail, setSelectedTripDetail] = useState<TripResponse | null>(null);
   const [reviewModal, setReviewModal] = useState<{isOpen: boolean, poName: string, reviews: any[], loading: boolean}>({
@@ -21,7 +22,6 @@ function SearchResultsContent() {
   });
   const [poStats, setPoStats] = useState<Record<string, { avg: string, count: number }>>({});
 
-  // STATE UNTUK ALERT CUSTOM
   const [alertConfig, setAlertConfig] = useState<{isOpen: boolean, title: string, message: string, type: 'success'|'error'|'info'}>({ 
     isOpen: false, title: '', message: '', type: 'info' 
   });
@@ -88,185 +88,195 @@ function SearchResultsContent() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-50 flex flex-col font-sans text-black">
+    <div className="min-h-screen bg-zinc-50 flex flex-col font-sans text-black overflow-x-hidden" suppressHydrationWarning={true}>
       <AlertModal {...alertConfig} onClose={() => setAlertConfig({ ...alertConfig, isOpen: false })} />
 
-      {/* MODAL DAFTAR REVIEW */}
-      {reviewModal.isOpen && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-200 flex items-center justify-center p-4">
-          <div className="bg-white border-4 border-black rounded-[40px] w-full max-w-2xl overflow-hidden shadow-[20px_20px_0px_0px_rgba(0,0,0,1)] animate-in zoom-in duration-200">
-            <header className="bg-yellow-400 p-6 border-b-4 border-black flex justify-between items-center">
-              <h3 className="font-black uppercase italic flex items-center gap-2">
-                <Star size={20} fill="currentColor"/> Ulasan Pelanggan: {reviewModal.poName}
-              </h3>
-              <button onClick={() => setReviewModal({ ...reviewModal, isOpen: false })} className="bg-black text-white p-2 rounded-full hover:rotate-90 transition-all border-2 border-white shadow-[2px_2px_0px_0px_rgba(255,255,255,1)]">
-                <X size={20}/>
-              </button>
-            </header>
-            <div className="p-8 max-h-[60vh] overflow-y-auto bg-zinc-50 space-y-4 custom-scrollbar">
-              {reviewModal.loading ? (
-                <div className="py-10 text-center flex flex-col items-center">
-                   <Loader2 className="animate-spin text-black mb-2" size={32} />
-                   <p className="font-black uppercase text-xs text-zinc-400 tracking-widest">Memuat Ulasan...</p>
-                </div>
-              ) : reviewModal.reviews.length === 0 ? (
-                <div className="py-10 text-center">
-                   <p className="font-black uppercase text-zinc-400 italic">Belum ada ulasan untuk PO ini.</p>
-                </div>
-              ) : (
-                reviewModal.reviews.map((review: any) => (
-                  <div key={review.id} className="bg-white p-6 border-4 border-black rounded-3xl shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
-                    <div className="flex justify-between items-start mb-4 border-b-2 border-zinc-100 pb-4">
-                      <div>
-                        <p className="font-black uppercase text-sm">{review.user?.name || 'Pelanggan'}</p>
-                        <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">{new Date(review.createdAt).toLocaleDateString('id-ID')}</p>
-                      </div>
-                      <div className="flex text-yellow-400">
-                        {[...Array(5)].map((_, i) => (
-                          <Star key={i} size={16} fill={i < review.rating ? "currentColor" : "none"} className={i < review.rating ? "text-yellow-400" : "text-zinc-300"} />
-                        ))}
-                      </div>
-                    </div>
-                    <p className="font-bold text-sm text-zinc-700 leading-relaxed">
-                      {review.comment || <span className="italic text-zinc-400">Tidak ada komentar tambahan.</span>}
-                    </p>
-                    {review.replyComment && (
-                      <div className="mt-4 p-4 bg-yellow-50 border-2 border-black rounded-xl">
-                        <p className="text-[10px] font-black uppercase text-yellow-800 mb-1 tracking-widest">Balasan dari {reviewModal.poName}:</p>
-                        <p className="font-bold text-sm text-black">{review.replyComment}</p>
-                      </div>
-                    )}
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL DETAIL BUS */}
+      {/* --- MODAL DETAIL BUS (KUNCI AGAR BISA BOOKING) --- */}
       {selectedTripDetail && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-100 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[150] flex items-center justify-center p-4">
           <div className="bg-white border-4 border-black rounded-[40px] w-full max-w-2xl overflow-hidden shadow-[20px_20px_0px_0px_rgba(0,0,0,1)] animate-in zoom-in duration-200">
             <header className="bg-yellow-400 p-6 border-b-4 border-black flex justify-between items-center">
               <h3 className="font-black uppercase italic flex items-center gap-2"><BusIcon size={20}/> Detail Armada</h3>
               <button onClick={() => setSelectedTripDetail(null)} className="bg-black text-white p-2 rounded-full hover:rotate-90 transition-all border-2 border-white shadow-[2px_2px_0px_0px_rgba(255,255,255,1)]"><X size={20}/></button>
             </header>
-            <div className="p-8 space-y-6 max-h-[70vh] overflow-y-auto custom-scrollbar">
-              <div className="grid grid-cols-2 gap-4">
-                {selectedTripDetail.bus.images && selectedTripDetail.bus.images.length > 0 ? (
-                  selectedTripDetail.bus.images.map((img: any) => (
-                    <div key={img.id} className="relative aspect-video border-2 border-black rounded-2xl overflow-hidden shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] bg-zinc-100">
-                      <img src={img.url} alt={img.type} className="w-full h-full object-cover" />
-                    </div>
-                  ))
-                ) : null}
+            <div className="p-6 md:p-8 space-y-6 max-h-[70vh] overflow-y-auto custom-scrollbar">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {selectedTripDetail.bus.images?.map((img: any) => (
+                  <div key={img.id} className="aspect-video border-2 border-black rounded-2xl overflow-hidden shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+                    <img src={img.url} alt="Bus" className="w-full h-full object-cover" />
+                  </div>
+                ))}
               </div>
               <div className="space-y-4">
-                <h4 className="text-xl font-black uppercase italic tracking-tighter">{selectedTripDetail.bus.busType.name}</h4>
+                <h4 className="text-2xl font-black uppercase italic tracking-tighter">{selectedTripDetail.bus.busType.name}</h4>
                 <div className="flex flex-wrap gap-2">
-                    {selectedTripDetail.bus.facilities?.map((f: any) => (
-                      <span key={f.id} className="px-3 py-1 bg-zinc-100 border-2 border-black rounded-lg text-[10px] font-black uppercase">
-                        {f.name}
-                      </span>
-                    ))}
+                  {selectedTripDetail.bus.facilities?.map((f: any) => (
+                    <span key={f.id} className="px-3 py-1 bg-zinc-100 border-2 border-black rounded-lg text-[10px] font-black uppercase">{f.name}</span>
+                  ))}
                 </div>
               </div>
-              
               <button 
                 onClick={() => {
                   localStorage.setItem('selectedTrip', JSON.stringify(selectedTripDetail));
                   router.push(`/booking/${selectedTripDetail.id}`);
                 }} 
-                className="w-full bg-black text-white py-4 rounded-2xl font-black uppercase italic shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] hover:bg-yellow-400 hover:text-black transition-all"
+                className="w-full bg-black text-white py-5 rounded-2xl font-black uppercase italic shadow-[8px_8px_0px_0px_rgba(250,204,21,1)] hover:bg-yellow-400 hover:text-black transition-all active:translate-y-1 active:shadow-none"
               >
                 Lanjutkan Pilih Kursi
               </button>
-
             </div>
           </div>
         </div>
       )}
 
-      {/* NAVBAR DIPERBARUI DENGAN TOMBOL BACK */}
-      <nav className="h-20 bg-white border-b-4 border-black px-6 md:px-10 flex justify-between items-center sticky top-0 z-50">
-        <div className="flex items-center gap-4">
-           <button onClick={() => router.back()} className="p-2 hover:bg-zinc-100 rounded-full border-2 border-transparent hover:border-black transition-all">
-             <ChevronLeft size={24}/>
-           </button>
-           <h1 className="text-2xl font-black tracking-tighter italic uppercase hidden md:block">LaloBus</h1>
-        </div>
-        <div className="flex items-center gap-4 text-right">
-          <div>
-            <p className="font-black text-sm uppercase">{originCity} &rarr; {destinationCity}</p>
-            <p className="text-zinc-500 text-[10px] font-black uppercase italic">{date} • {pax} Penumpang</p>
+      {/* MODAL DAFTAR REVIEW */}
+      {reviewModal.isOpen && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[200] flex items-center justify-center p-4">
+          <div className="bg-white border-4 border-black rounded-[40px] w-full max-w-2xl overflow-hidden shadow-[20px_20px_0px_0px_rgba(0,0,0,1)]">
+            <header className="bg-yellow-400 p-6 border-b-4 border-black flex justify-between items-center">
+              <h3 className="font-black uppercase italic flex items-center gap-2"><Star size={20} fill="currentColor"/> Ulasan Pelanggan</h3>
+              <button onClick={() => setReviewModal({ ...reviewModal, isOpen: false })} className="bg-black text-white p-2 rounded-full border-2 border-black"><X size={20}/></button>
+            </header>
+            <div className="p-8 max-h-[60vh] overflow-y-auto space-y-4 custom-scrollbar">
+              {reviewModal.loading ? <Loader2 className="animate-spin mx-auto"/> : reviewModal.reviews.map((r: any) => (
+                <div key={r.id} className="bg-white p-6 border-4 border-black rounded-3xl shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+                  <div className="flex justify-between mb-2">
+                    <p className="font-black uppercase text-sm">{r.user?.name}</p>
+                    <div className="flex text-yellow-400">
+                      {[...Array(5)].map((_, i) => <Star key={i} size={14} fill={i < r.rating ? "currentColor" : "none"} />)}
+                    </div>
+                  </div>
+                  <p className="text-sm font-bold text-zinc-600 italic">"{r.comment}"</p>
+                </div>
+              ))}
+            </div>
           </div>
-          <Link href="/" className="px-6 py-2.5 bg-white border-2 border-black rounded-lg font-black text-[10px] uppercase italic hover:bg-yellow-400 transition-all shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:translate-y-1 active:shadow-none">Ubah</Link>
+        </div>
+      )}
+
+      {/* NAVBAR */}
+      <nav className="min-h-[5rem] bg-white border-b-4 border-black px-4 md:px-10 py-3 flex flex-col md:flex-row justify-between items-center sticky top-0 z-50 gap-2">
+        <div className="flex items-center justify-between w-full md:w-auto">
+          <button onClick={() => router.back()} className="p-2 hover:bg-zinc-100 rounded-full border-2 border-black">
+            <ChevronLeft size={20}/>
+          </button>
+          <h1 className="text-xl font-black uppercase italic md:ml-4">LaloBus</h1>
+          <div className="w-10 md:hidden"></div>
+        </div>
+        
+        <div className="flex items-center justify-between gap-3 w-full md:w-auto md:flex-1">
+          <div className="flex-1 md:text-right overflow-hidden px-2">
+            <p className="font-black text-[10px] md:text-sm uppercase leading-tight truncate">
+              {originCity} <span className="text-yellow-500">→</span> {destinationCity}
+            </p>
+            <p className="text-zinc-500 text-[8px] md:text-[10px] font-black uppercase italic">
+              {date} • {pax} Penumpang
+            </p>
+          </div>
+          <Link href="/" className="px-3 py-1.5 md:px-6 md:py-2.5 bg-white border-2 border-black rounded-lg font-black text-[10px] uppercase shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:translate-y-0.5 shrink-0">
+            Ubah
+          </Link>
         </div>
       </nav>
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-1 relative">
         <aside className="w-64 bg-white border-r-4 border-black p-6 hidden md:flex flex-col gap-6">
-          <h3 className="font-black uppercase italic text-sm">Filter</h3>
+          <h3 className="font-black uppercase italic text-sm">Filter Waktu</h3>
           <div className="space-y-3">
             {['Pagi', 'Siang', 'Malam'].map(cat => (
-              <label key={cat} className="flex items-center gap-3 cursor-pointer">
+              <label key={cat} className="flex items-center gap-3 cursor-pointer group">
                 <input type="checkbox" checked={timeFilters.includes(cat)} onChange={() => setTimeFilters(prev => prev.includes(cat) ? prev.filter(c => c !== cat) : [...prev, cat])} className="w-5 h-5 border-2 border-black rounded-md accent-black" />
-                <span className="text-xs font-black uppercase">{cat}</span>
+                <span className="text-xs font-black uppercase group-hover:text-yellow-600 transition-colors">{cat}</span>
               </label>
             ))}
           </div>
         </aside>
 
-        <main className="flex-1 p-8 overflow-y-auto bg-zinc-50 custom-scrollbar">
-          <h2 className="text-xl font-black mb-8 italic uppercase border-l-8 border-yellow-400 pl-4">Ditemukan {filteredTrips.length} Perjalanan</h2>
-          <div className="space-y-8 max-w-5xl mx-auto">
+        <main className="flex-1 p-4 md:p-8 overflow-y-auto bg-zinc-50">
+          <div className="flex justify-between items-center mb-6">
+            <h2 className="text-lg md:text-xl font-black italic uppercase border-l-8 border-yellow-400 pl-4">Ditemukan {filteredTrips.length} Perjalanan</h2>
+            <button onClick={() => setShowMobileFilter(true)} className="md:hidden flex items-center gap-2 bg-black text-white px-4 py-2 rounded-xl font-black text-[10px] uppercase shadow-[4px_4px_0px_0px_rgba(250,204,21,1)]">
+              <Filter size={14}/> Filter
+            </button>
+          </div>
+
+          <div className="space-y-6 max-w-5xl mx-auto pb-10">
             {loading ? (
-              <div className="p-20 text-center"><Loader2 className="animate-spin mx-auto mb-4 text-yellow-400" size={40} /><p className="font-black uppercase italic text-zinc-300">Sinkronisasi Jadwal...</p></div>
+              <div className="p-20 text-center"><Loader2 className="animate-spin mx-auto mb-4 text-yellow-400" size={40} /></div>
             ) : filteredTrips.map(trip => {
               const poRating = poStats[trip.poBus.id]?.avg || 'Baru';
               const poReviewCount = poStats[trip.poBus.id]?.count || 0;
               return (
-                <div key={trip.id} onClick={() => setSelectedTripDetail(trip)} className="bg-white border-4 border-black border-l-16 rounded-[30px] p-8 flex justify-between items-center hover:bg-yellow-50 transition-all cursor-pointer shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
-                  <div className="flex gap-6 items-center flex-1">
-                    <div className="w-20 h-20 bg-white border-4 border-black rounded-full flex items-center justify-center overflow-hidden shrink-0">
-                      {trip.poBus.logoUrl ? <img src={trip.poBus.logoUrl} className="w-full h-full object-cover" /> : <span className="font-black text-2xl">{trip.poBus.name.charAt(0)}</span>}
+                <div key={trip.id} onClick={() => setSelectedTripDetail(trip)} 
+                  className="bg-white border-4 border-black border-l-[10px] md:border-l-[16px] rounded-[24px] md:rounded-[30px] p-4 md:p-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-5 hover:bg-yellow-50 transition-all cursor-pointer shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] active:scale-[0.98]"
+                >
+                  <div className="flex gap-3 md:gap-4 items-center w-full md:w-auto overflow-hidden">
+                    <div className="w-12 h-12 md:w-20 md:h-20 bg-white border-2 md:border-4 border-black rounded-full flex items-center justify-center overflow-hidden shrink-0">
+                      {trip.poBus.logoUrl ? <img src={trip.poBus.logoUrl} className="w-full h-full object-cover" alt="Logo" /> : <span className="font-black text-xl">P</span>}
                     </div>
-                    <div>
-                      <h3 className="text-2xl font-black uppercase italic leading-none mb-2 tracking-tighter">{trip.poBus.name}</h3>
-                      <div className="flex items-center gap-2 mb-2">
-                         <div className="bg-yellow-400 border-2 border-black px-2 py-0.5 rounded-md text-[10px] font-black flex items-center gap-1"><Star size={10} fill="black"/>{poRating}</div>
-                         <span className="text-[10px] font-bold text-zinc-500 uppercase">({poReviewCount} Ulasan)</span>
+                    <div className="overflow-hidden">
+                      <h3 className="text-base md:text-2xl font-black uppercase italic leading-tight truncate">{trip.poBus.name}</h3>
+                      <div className="flex items-center gap-2 mt-1">
+                         <div className="bg-yellow-400 border-2 border-black px-2 py-0.5 rounded-md text-[8px] md:text-[10px] font-black flex items-center gap-1"><Star size={10} fill="black"/>{poRating}</div>
+                         <button onClick={(e) => handleOpenReviews(e, trip.poBus.id, trip.poBus.name)} className="text-[8px] md:text-[10px] font-bold text-zinc-400 uppercase hover:underline">({poReviewCount} Ulasan)</button>
                       </div>
-                      <button onClick={(e) => handleOpenReviews(e, trip.poBus.id, trip.poBus.name)} className="px-3 py-1 border-2 border-black rounded-lg text-[10px] font-black uppercase hover:bg-black hover:text-white transition-all">Lihat Ulasan</button>
                     </div>
                   </div>
-                  <div className="flex items-center gap-8 bg-zinc-900 text-white p-6 rounded-3xl shrink-0">
-                    <div className="text-center"><p className="text-2xl font-black italic">{formatTime(trip.departureTime)}</p><p className="text-[9px] uppercase text-zinc-400">{trip.originTerminal.cityName}</p></div>
-                    <ChevronRight size={20} className="text-yellow-400" />
-                    <div className="text-center"><p className="text-2xl font-black italic">{formatTime(trip.arrivalTime)}</p><p className="text-[9px] uppercase text-zinc-400">{trip.destinationTerminal.cityName}</p></div>
+
+                  <div className="flex items-center justify-between w-full md:w-auto bg-zinc-900 text-white p-4 md:p-6 rounded-2xl md:rounded-3xl shrink-0 gap-3 md:gap-8 border-2 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,0.3)]">
+                    <div className="text-center flex-1 min-w-[60px]">
+                      <p className="text-lg md:text-2xl font-black italic">{formatTime(trip.departureTime)}</p>
+                      <p className="text-[7px] md:text-[9px] uppercase text-zinc-400 font-bold truncate">{trip.originTerminal.cityName}</p>
+                    </div>
+                    <ChevronRight size={18} className="text-yellow-400 shrink-0" />
+                    <div className="text-center flex-1 min-w-[60px]">
+                      <p className="text-lg md:text-2xl font-black italic">{formatTime(trip.arrivalTime)}</p>
+                      <p className="text-[7px] md:text-[9px] uppercase text-zinc-400 font-bold truncate">{trip.destinationTerminal.cityName}</p>
+                    </div>
                   </div>
-                  <div className="text-right shrink-0 ml-8">
-                     <p className="text-[10px] font-black text-zinc-400 uppercase">Per Kursi</p>
-                     <p className="text-3xl font-black text-green-600 tracking-tighter">{formatRupiah(trip.basePrice)}</p>
+
+                  <div className="w-full md:w-auto text-right md:border-l-2 md:border-dashed md:border-zinc-200 md:pl-8">
+                     <p className="text-[9px] font-black text-zinc-400 uppercase tracking-widest">Per Kursi</p>
+                     <p className="text-xl md:text-4xl font-black text-green-600 tracking-tighter leading-none">{formatRupiah(trip.basePrice)}</p>
                   </div>
                 </div>
               );
             })}
           </div>
         </main>
+
+        {/* MODAL FILTER MOBILE */}
+        {showMobileFilter && (
+          <div className="fixed inset-0 z-[100] md:hidden">
+            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowMobileFilter(false)}></div>
+            <div className="absolute bottom-0 w-full bg-white border-t-4 border-black rounded-t-[40px] p-8 animate-in slide-in-from-bottom duration-300">
+              <div className="flex justify-between items-center mb-6">
+                <h3 className="font-black uppercase italic text-xl">Filter Waktu</h3>
+                <button onClick={() => setShowMobileFilter(false)} className="p-2 bg-zinc-100 rounded-full border-2 border-black"><X size={20}/></button>
+              </div>
+              <div className="space-y-4">
+                {['Pagi', 'Siang', 'Malam'].map(cat => (
+                  <label key={cat} className="flex items-center justify-between p-5 bg-zinc-50 border-2 border-black rounded-2xl">
+                    <span className="font-black uppercase text-sm">{cat}</span>
+                    <input type="checkbox" checked={timeFilters.includes(cat)} onChange={() => setTimeFilters(prev => prev.includes(cat) ? prev.filter(c => c !== cat) : [...prev, cat])} className="w-6 h-6 border-2 border-black rounded-md accent-black" />
+                  </label>
+                ))}
+              </div>
+              <button onClick={() => setShowMobileFilter(false)} className="w-full mt-8 bg-black text-white py-5 rounded-2xl font-black uppercase italic shadow-[6px_6px_0px_0px_rgba(250,204,21,1)]">Terapkan Filter</button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-// --- 2. EXPORT DEFAULT DENGAN SUSPENSE ---
 export default function SearchResultsPage() {
   return (
     <Suspense fallback={
       <div className="min-h-screen bg-zinc-50 flex items-center justify-center">
         <Loader2 className="animate-spin text-yellow-500" size={48} />
-        <p className="ml-4 font-black uppercase italic animate-pulse">Menyiapkan Tiket...</p>
+        <p className="ml-4 font-black uppercase italic animate-pulse text-sm">Menyiapkan Tiket...</p>
       </div>
     }>
       <SearchResultsContent />

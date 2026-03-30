@@ -5,7 +5,7 @@ import { facilityApi } from '@/features/admin-po/services/facilityApi'
 import { useAuthStore } from '@/features/auth/store/useAuthStore';
 import { 
   Plus, Edit2, Trash2, Search, X, Loader2, 
-  ShieldCheck, Star, Settings2, LayoutGrid, Info
+  ShieldCheck, Star, Info 
 } from 'lucide-react';
 import AlertModal from '@/components/ui/AlertModal';
 
@@ -18,7 +18,9 @@ export default function FacilityManagementPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [facilityName, setFacilityName] = useState("");
-  const [alertConfig, setAlertConfig] = useState({ isOpen: false, title: '', message: '', type: 'info' as 'info'|'success'|'error' });
+  const [alertConfig, setAlertConfig] = useState({ 
+    isOpen: false, title: '', message: '', type: 'info' as 'info'|'success'|'error' 
+  });
 
   useEffect(() => { loadData(); }, []);
 
@@ -43,88 +45,96 @@ export default function FacilityManagementPage() {
       } else {
         await facilityApi.create(facilityName);
       }
-      setAlertConfig({ isOpen: true, title: 'Berhasil', message: 'Fasilitas berhasil disimpan.', type: 'success' });
+      setAlertConfig({ isOpen: true, title: 'Berhasil', message: 'Fasilitas armada berhasil disimpan.', type: 'success' });
       setIsModalOpen(false);
       setEditingId(null);
       setFacilityName("");
       loadData();
     } catch (err: any) {
-      setAlertConfig({ isOpen: true, title: 'Gagal', message: 'Gagal menyimpan fasilitas.', type: 'error' });
+      setAlertConfig({ isOpen: true, title: 'Gagal', message: 'Terjadi kesalahan saat menyimpan fasilitas.', type: 'error' });
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm("Hapus fasilitas ini?")) {
+    if (confirm("Apakah Anda yakin ingin menghapus fasilitas ini?")) {
       try {
         await facilityApi.delete(id);
-        setAlertConfig({ isOpen: true, title: 'Berhasil', message: 'Fasilitas berhasil dihapus.', type: 'success' });
+        setAlertConfig({ isOpen: true, title: 'Berhasil', message: 'Fasilitas telah dihapus dari sistem.', type: 'success' });
         loadData();
       } catch (err) {
-        setAlertConfig({ isOpen: true, title: 'Gagal', message: 'Fasilitas sedang digunakan.', type: 'error' });
+        setAlertConfig({ isOpen: true, title: 'Gagal', message: 'Fasilitas tidak bisa dihapus karena sedang digunakan oleh armada.', type: 'error' });
       }
     }
   };
 
   return (
-    <div className="p-10 space-y-10 font-sans text-black bg-white min-h-screen">
+    <div className="p-4 md:p-10 space-y-6 md:y-10 font-sans text-black bg-white min-h-screen">
       <AlertModal 
-        isOpen={alertConfig.isOpen} 
-        title={alertConfig.title} 
-        message={alertConfig.message} 
-        type={alertConfig.type} 
+        {...alertConfig} 
         onClose={() => setAlertConfig({ ...alertConfig, isOpen: false })} 
       />
-      <header className="flex justify-between items-end border-b-4 border-black pb-8 bg-white p-8 rounded-4xl shadow-sm">
+
+      {/* HEADER RESPONSIF */}
+      <header className="flex flex-col md:flex-row justify-between items-start md:items-end border-b-4 border-black pb-8 bg-white p-6 md:p-8 rounded-2xl md:rounded-4xl shadow-sm gap-6">
         <div>
-          <h2 className="text-4xl font-black uppercase italic tracking-tighter">Aset & Fasilitas</h2>
-          <div className="flex gap-4 mt-6">
-            <Link href="/admin-po/assets/buses" className="px-4 py-1 border-2 border-zinc-200 rounded-full text-[10px] font-black text-zinc-400 uppercase hover:border-black hover:text-black transition-all">
+          <h2 className="text-3xl md:text-4xl font-black uppercase italic tracking-tighter">Aset & Fasilitas</h2>
+          <div className="flex flex-wrap gap-2 md:gap-4 mt-6">
+            <Link href="/admin-po/assets/buses" className="px-4 py-1 border-2 border-zinc-200 rounded-full text-[10px] font-black text-zinc-400 uppercase hover:border-black transition-all">
               Data Bus
             </Link>
-            <Link href="/admin-po/assets/terminals" className="px-4 py-1 border-2 border-zinc-200 rounded-full text-[10px] font-black text-zinc-400 uppercase hover:border-black hover:text-black transition-all">
+            <Link href="/admin-po/assets/terminals" className="px-4 py-1 border-2 border-zinc-200 rounded-full text-[10px] font-black text-zinc-400 uppercase hover:border-black transition-all">
               Terminals
             </Link>
-            <span className="px-4 py-1 border-2 border-yellow-400 bg-yellow-400 rounded-full text-[10px] font-black uppercase cursor-default shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
+            <span className="px-4 py-1 border-2 border-yellow-400 bg-yellow-400 rounded-full text-[10px] font-black uppercase shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
               Fasilitas
             </span>
           </div>
         </div>
         <button 
           onClick={() => { setEditingId(null); setFacilityName(""); setIsModalOpen(true); }}
-          className="bg-black text-white px-8 py-4 rounded-2xl font-black uppercase italic flex items-center gap-2 hover:bg-yellow-400 hover:text-black transition-all shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] active:scale-95"
+          className="w-full md:w-auto bg-black text-white px-8 py-4 rounded-2xl font-black uppercase italic flex items-center justify-center gap-2 hover:bg-yellow-400 hover:text-black transition-all shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] active:scale-95"
         >
           <Plus size={20} /> Tambah Fasilitas
         </button>
       </header>
 
-      <div className="relative max-w-md">
+      {/* SEARCH BAR */}
+      <div className="relative w-full md:max-w-md">
         <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400" size={20} />
         <input 
           type="text" placeholder="Cari nama fasilitas..."
-          className="w-full pl-12 pr-4 py-4 bg-gray-50 border-4 border-black rounded-2xl font-bold outline-none focus:bg-white transition-all shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]"
+          className="w-full pl-12 pr-4 py-4 bg-gray-50 border-4 border-black rounded-2xl font-bold outline-none focus:bg-white transition-all shadow-sm"
           value={search} onChange={(e) => setSearch(e.target.value)}
         />
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+      {/* GRID FASILITAS */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 pb-10">
         {loading ? (
           <div className="col-span-full py-20 text-center animate-pulse font-black uppercase italic text-zinc-300">
             Sinkronisasi Fasilitas...
           </div>
+        ) : filteredFacilities.length === 0 ? (
+          <div className="col-span-full py-20 text-center font-black uppercase italic text-zinc-300">
+            Tidak ada fasilitas ditemukan.
+          </div>
         ) : filteredFacilities.map((f) => {
           const isGlobal = f.poBus === null;
           return (
-            <div key={f.id} className="bg-white border-4 border-black rounded-3xl p-6 shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] group hover:-translate-y-1 transition-all relative overflow-hidden">
+            <div key={f.id} className="bg-white border-4 border-black rounded-3xl p-6 shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] group hover:-translate-y-1 transition-all relative overflow-hidden flex flex-col justify-between h-full">
               <div className={`absolute -right-4 -top-4 w-16 h-16 rounded-full opacity-10 ${isGlobal ? 'bg-blue-500' : 'bg-yellow-500'}`}></div>
-              <div className="flex justify-between items-start mb-4">
-                <div className={`px-2 py-0.5 rounded border-2 border-black text-[8px] font-black uppercase ${isGlobal ? 'bg-blue-100 text-blue-800' : 'bg-yellow-400'}`}>
-                  {isGlobal ? 'Umum' : 'Privat PO'}
+              <div>
+                <div className="flex justify-between items-start mb-4">
+                  <div className={`px-2 py-0.5 rounded border-2 border-black text-[8px] font-black uppercase ${isGlobal ? 'bg-blue-100 text-blue-800' : 'bg-yellow-400'}`}>
+                    {isGlobal ? 'Sistem Umum' : 'Privat PO'}
+                  </div>
+                  {isGlobal ? <ShieldCheck size={18} className="text-blue-500" /> : <Star size={18} className="text-yellow-500" />}
                 </div>
-                {isGlobal ? <ShieldCheck size={18} className="text-blue-500" /> : <Star size={18} className="text-yellow-500" />}
+                <h3 className="text-xl font-black uppercase italic truncate mb-6">{f.name}</h3>
               </div>
-              <h3 className="text-xl font-black uppercase italic truncate mb-6">{f.name}</h3>
+
               <div className="flex gap-2">
                 {!isGlobal ? (
                   <>
@@ -136,8 +146,8 @@ export default function FacilityManagementPage() {
                     </button>
                   </>
                 ) : (
-                  <div className="flex-1 py-2 bg-zinc-50 border-2 border-black/5 rounded-xl font-black text-[8px] uppercase text-zinc-400 italic flex items-center justify-center gap-1">
-                    <Info size={10} /> Fasilitas Standar Sistem
+                  <div className="flex-1 py-2 bg-zinc-50 border-2 border-zinc-100 rounded-xl font-black text-[8px] uppercase text-zinc-400 italic flex items-center justify-center gap-1">
+                    <Info size={10} /> Fasilitas Standar
                   </div>
                 )}
               </div>
@@ -146,31 +156,32 @@ export default function FacilityManagementPage() {
         })}
       </div>
 
+      {/* MODAL EDITOR RESPONSIF */}
       {isModalOpen && (
-        <div className="fixed inset-0 bg-black/90 backdrop-blur-md z-100 flex items-center justify-center p-6">
-          <div className="bg-white border-4 border-black rounded-[48px] w-full max-w-lg shadow-[30px_30px_0px_0px_rgba(0,0,0,0.5)] overflow-hidden animate-in zoom-in duration-300">
-            <header className="bg-yellow-400 p-8 border-b-4 border-black flex justify-between items-center text-black">
-              <h3 className="text-2xl font-black uppercase italic tracking-tighter">
+        <div className="fixed inset-0 bg-black/90 backdrop-blur-sm z-[100] flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white border-4 border-black rounded-3xl md:rounded-[48px] w-full max-w-lg shadow-[12px_12px_0px_0px_rgba(0,0,0,0.5)] overflow-hidden animate-in zoom-in duration-300 my-auto">
+            <header className="bg-yellow-400 p-6 md:p-8 border-b-4 border-black flex justify-between items-center text-black">
+              <h3 className="text-xl md:text-2xl font-black uppercase italic tracking-tighter truncate pr-4">
                 {editingId ? 'Edit Fasilitas' : 'Fasilitas Baru'}
               </h3>
               <button onClick={() => setIsModalOpen(false)} className="bg-black text-white p-2 rounded-full border-2 border-white transition-all hover:rotate-90">
                 <X size={20} />
               </button>
             </header>
-            <form onSubmit={handleSubmit} className="p-10 space-y-6 text-black">
+            <form onSubmit={handleSubmit} className="p-6 md:p-10 space-y-6 text-black">
               <div className="space-y-2">
                 <label className="text-[10px] font-black uppercase text-zinc-400 ml-1">Nama Fasilitas Armada</label>
-                <input required autoFocus className="w-full p-4 bg-zinc-50 border-4 border-black rounded-2xl font-black text-xl outline-none focus:bg-white transition-all shadow-inner" placeholder="Contoh: Kursi Pijat" value={facilityName} onChange={(e) => setFacilityName(e.target.value)} />
+                <input required autoFocus className="w-full p-4 bg-zinc-50 border-4 border-black rounded-2xl font-black text-lg md:text-xl outline-none focus:bg-white transition-all" placeholder="Contoh: Kursi Pijat" value={facilityName} onChange={(e) => setFacilityName(e.target.value)} />
               </div>
               <div className="bg-zinc-50 p-4 rounded-2xl border-2 border-dashed border-black/10">
-                <p className="text-[10px] font-bold text-zinc-500 italic uppercase leading-tight">
-                  * Fasilitas yang Anda buat hanya akan muncul untuk armada milik PO Anda.
+                <p className="text-[9px] md:text-[10px] font-bold text-zinc-500 italic uppercase leading-tight">
+                  * Fasilitas yang Anda buat hanya akan muncul untuk armada milik PO Anda sendiri.
                 </p>
               </div>
-              <div className="flex justify-end gap-4 pt-4">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="font-black uppercase text-xs text-zinc-400 hover:text-black">Batal</button>
-                <button type="submit" disabled={isSubmitting || !facilityName} className="bg-black text-white px-10 py-4 rounded-2xl font-black uppercase italic shadow-[4px_4px_0px_0px_rgba(0,0,0,0.2)] hover:bg-yellow-400 hover:text-black transition-all flex items-center gap-2 disabled:opacity-20">
-                  {isSubmitting ? <Loader2 className="animate-spin size-4" /> : null} SIMPAN FASILITAS
+              <div className="flex flex-col-reverse md:flex-row justify-end gap-4 pt-4">
+                <button type="button" onClick={() => setIsModalOpen(false)} className="w-full md:w-auto font-black uppercase text-xs text-zinc-400 px-8 py-4">Batal</button>
+                <button type="submit" disabled={isSubmitting || !facilityName} className="w-full md:w-auto bg-black text-white px-10 py-4 rounded-2xl font-black uppercase italic shadow-[4px_4px_0px_0px_rgba(0,0,0,0.2)] hover:bg-yellow-400 hover:text-black transition-all flex items-center justify-center gap-2 disabled:opacity-20">
+                  {isSubmitting && <Loader2 className="animate-spin size-4" />} SIMPAN FASILITAS
                 </button>
               </div>
             </form>
