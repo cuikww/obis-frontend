@@ -78,7 +78,7 @@ export default function RegisterPage() {
             Sudah punya akun? <Link href="/login" className="text-black underline decoration-2 hover:text-yellow-500 transition-colors">Masuk di sini</Link>
           </p>
           <div className="pt-4 border-t-2 border-dashed border-zinc-100">
-             <Link href="/register-admin-po" className="text-[10px] font-black uppercase text-blue-600 hover:underline">
+             <Link href="/register/admin-po" className="text-[10px] font-black uppercase text-blue-600 hover:underline">
                 Registrasi Sebagai Mitra PO Bus
              </Link>
           </div>
