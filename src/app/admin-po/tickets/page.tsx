@@ -532,7 +532,7 @@ const handleOfflineSubmit = async (e: React.FormEvent) => {
                       <tr key={trip.id} onClick={() => handleViewDetails(trip)} className={`cursor-pointer transition-all ${selectedTripDetails?.id === trip.id ? 'bg-yellow-100' : 'hover:bg-yellow-50/50'}`}>
                         <td className="p-6 font-black text-xs uppercase" suppressHydrationWarning>
                           {format(new Date(trip.departureTime), 'dd MMM yyyy')} 
-                          <span className="block text-[10px] text-zinc-400 font-bold">{format(new Date(trip.departureTime), 'HH:mm')} WIB</span>
+                          <span className="block text-[10px] text-zinc-400 font-bold">{format(new Date(trip.departureTime), 'HH:mm')} WITA</span>
                         </td>
                         <td className="p-6">
                           <div className="flex items-center gap-2 font-black uppercase italic text-xs">
@@ -735,7 +735,7 @@ const handleOfflineSubmit = async (e: React.FormEvent) => {
                     <option value="">-- Pilih Trip dari hasil pencarian --</option>
                     {filteredOfflineTrips.map(trip => (
                       <option key={trip.id} value={trip.id}>
-                        [{format(new Date(trip.departureTime), 'dd/MM HH:mm')}] {trip.bus?.name} ({trip.originTerminal?.cityName.split(' ')[1]} - {trip.destinationTerminal?.cityName.split(' ')[1]}) : Rp{trip.basePrice.toLocaleString('id-ID')}
+                        [{format(new Date(trip.departureTime), 'dd/MM HH:mm')}WITA] {trip.bus?.name} ({trip.originTerminal?.cityName.split(' ')[1]} - {trip.destinationTerminal?.cityName.split(' ')[1]}) : Rp{trip.basePrice.toLocaleString('id-ID')}
                       </option>
                     ))}
                   </select>

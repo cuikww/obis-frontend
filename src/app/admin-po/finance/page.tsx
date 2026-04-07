@@ -205,7 +205,7 @@ export default function FinanceReportPage() {
                       <tr key={row.id} className="hover:bg-zinc-50 transition-colors">
                         <td className="px-6 py-4">
                           <p className="font-black text-xs">{format(new Date(row.createdAt), 'dd MMM yyyy', { locale: localeID })}</p>
-                          <p className="text-[9px] uppercase text-zinc-400 font-bold mt-0.5">{format(new Date(row.createdAt), 'HH:mm')} WIB</p>
+                          <p className="text-[9px] uppercase text-zinc-400 font-bold mt-0.5">{format(new Date(row.createdAt), 'HH:mm')} WITA</p>
                         </td>
                         <td className="px-6 py-4">
                           <p className="font-black text-xs tracking-tight">#{row.bookingCode}</p>
