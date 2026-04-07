@@ -112,7 +112,7 @@ export default function LoginPage() {
           </p>
           
           <div className="pt-4 border-t-2 border-dashed border-zinc-100">
-             <Link href="/register-admin-po" className="inline-flex items-center gap-2 text-[10px] font-black uppercase text-zinc-400 hover:text-black transition-colors">
+             <Link href="/register/admin-po" className="inline-flex items-center gap-2 text-[10px] font-black uppercase text-zinc-400 hover:text-black transition-colors">
                 Aktivasi Akun Mitra PO <ChevronRight size={14} />
              </Link>
           </div>
