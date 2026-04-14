@@ -5,8 +5,9 @@ export interface UpdatePORequest {
   address: string;
   contactNumber: string;
   description: string;
-  email: string; // Pastikan ini ada dan wajib
+  email: string; 
   logoUrl?: string;
+  refundDeadlineHours?: number;
 }
 
 export interface POBus extends UpdatePORequest {
@@ -14,6 +15,7 @@ export interface POBus extends UpdatePORequest {
   secretKey?: string;
   createdAt?: string;
   updatedAt?: string;
+  refundDeadlineHours?: number;
 }
 
 export interface Terminal {

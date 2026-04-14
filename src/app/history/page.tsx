@@ -7,15 +7,17 @@ import { customerApi } from '@/features/customer/services/customerApi';
 import { 
   Loader2, Download, Bus, MapPin, CalendarClock, 
   Ban, Star, X, Eye, AlertCircle, CheckCircle2, 
-  Home, User, MessageSquare, Ticket, ArrowLeft, LogOut, Menu
+  Home, User, MessageSquare, Ticket, ArrowLeft, LogOut, Menu,
+  Users, Info, MonitorPlay, Wifi, Coffee, Wind
 } from 'lucide-react';
 import QRCode from 'react-qr-code';
 import AlertModal from '@/components/ui/AlertModal';
 
 // --- HELPER FORMATTING ---
-const formatRupiah = (price?: number) => {
+const formatRupiah = (price?: number | string) => {
   if (!price) return 'Rp 0';
-  return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(price);
+  const num = typeof price === 'string' ? parseInt(price) : price;
+  return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(num);
 };
 
 const formatTime = (iso?: string) => {
@@ -38,13 +40,15 @@ export default function OrderHistoryPage() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'ACTIVE' | 'PAST'>('ACTIVE');
   const [isHydrated, setIsHydrated] = useState(false);
-  const [isMenuOpen, setIsMenuOpen] = useState(false); // State Menu Mobile
+  const [isMenuOpen, setIsMenuOpen] = useState(false); 
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   // Modal States
   const [reviewModal, setReviewModal] = useState({ isOpen: false, poBusId: '', poName: '' });
   const [reviewForm, setReviewForm] = useState({ rating: 5, comment: '' });
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   const [previewProof, setPreviewProof] = useState<string | null>(null);
+  const [detailModal, setDetailModal] = useState<any | null>(null);
 
   // Alert State
   const [alertConfig, setAlertConfig] = useState({ 
@@ -97,11 +101,55 @@ export default function OrderHistoryPage() {
       setAlertConfig({ isOpen: true, title: 'Berhasil', message: 'Terima kasih! Ulasan Anda berhasil dikirim.', type: 'success' });
       setReviewModal({ isOpen: false, poBusId: '', poName: '' });
       setReviewForm({ rating: 5, comment: '' });
-      fetchHistory(); // Refresh data
+      fetchHistory(); 
     } catch (error: any) {
       setAlertConfig({ isOpen: true, title: 'Gagal', message: error.response?.data?.message || 'Gagal mengirim ulasan.', type: 'error' });
     } finally {
       setIsSubmittingReview(false);
+    }
+  };
+
+  // FUNGSI UNDUH PDF
+  const handleDownloadPDF = async (bookingCode: string) => {
+    setDownloadingId(bookingCode);
+    try {
+      const { default: html2canvas } = await import('html2canvas-pro');
+      const { default: jsPDF } = await import('jspdf');
+
+      const printElement = document.getElementById(`print-template-${bookingCode}`);
+      if (!printElement) throw new Error("Template tiket tidak ditemukan");
+
+      const clone = printElement.cloneNode(true) as HTMLElement;
+      clone.style.position = 'absolute';
+      clone.style.left = '-9999px';
+      clone.style.top = '0';
+      clone.style.display = 'flex'; 
+      document.body.appendChild(clone);
+
+      const canvas = await html2canvas(clone, {
+        scale: 2, 
+        useCORS: true, 
+        backgroundColor: '#ffffff',
+        windowWidth: 1024
+      });
+
+      document.body.removeChild(clone);
+
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const margin = 10; 
+      const printWidth = pdfWidth - (margin * 2);
+      const printHeight = (canvas.height * printWidth) / canvas.width;
+
+      pdf.addImage(imgData, 'PNG', margin, 20, printWidth, printHeight);
+      pdf.save(`Tiket-LaloBus-${bookingCode}.pdf`);
+    } catch (error) {
+      console.error('Gagal mengunduh PDF:', error);
+      setAlertConfig({ isOpen: true, title: 'Gagal', message: 'Terjadi kesalahan saat mengekspor tiket.', type: 'error' });
+    } finally {
+      setDownloadingId(null);
     }
   };
 
@@ -237,105 +285,176 @@ export default function OrderHistoryPage() {
                   else if (booking.status === 'CANCELLED') { statusColor = 'bg-red-500 text-white'; statusLabel = 'DIBATALKAN'; }
 
                   return (
-                    <div key={booking.id} className="bg-white border-4 border-black rounded-[25px] md:rounded-[30px] overflow-hidden shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] flex flex-col md:flex-row">
+                    <div key={booking.bookingCode} className="relative">
                       
-                      <div className="flex-1 p-5 md:p-8 border-b-4 md:border-b-0 md:border-r-4 border-black flex flex-col gap-6">
-                        <div className="flex justify-between items-start">
+                      {/* ========================================= */}
+                      {/* HIDDEN PRINT TEMPLATE (PDF EXPORT ONLY)   */}
+                      {/* ========================================= */}
+                      <div 
+                        id={`print-template-${booking.bookingCode}`} 
+                        className="hidden flex-row bg-white w-[900px] border-4 border-black rounded-3xl overflow-hidden shadow-none text-black"
+                      >
+                        <div className="flex-1 p-8 border-r-4 border-black flex flex-col justify-between">
                           <div>
-                            <p className="text-[8px] md:text-[10px] font-black text-zinc-400 uppercase tracking-widest mb-1">Booking Code</p>
-                            <p className="font-bold text-xs md:text-sm bg-zinc-100 px-3 py-1 rounded border-2 border-black inline-block">#{booking.bookingCode}</p>
-                          </div>
-                          <div className={`px-3 py-1.5 border-2 border-black rounded-full font-black text-[8px] md:text-[10px] uppercase shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] ${statusColor}`}>
-                            {statusLabel}
-                          </div>
-                        </div>
-
-                        <div className="flex gap-4 items-center bg-zinc-50 p-3 md:p-4 rounded-2xl border-2 border-dashed border-zinc-300">
-                          <div className="w-12 h-12 md:w-16 md:h-16 bg-white border-2 border-black rounded-full flex items-center justify-center overflow-hidden shrink-0">
-                            {poLogo ? <img src={poLogo} alt="Logo" className="w-full h-full object-cover" /> : <Bus size={24}/>}
-                          </div>
-                          <div className="overflow-hidden">
-                            <h3 className="text-lg md:text-2xl font-black uppercase italic leading-none mb-1 truncate">{poName}</h3>
-                            <p className="text-[10px] md:text-xs font-bold text-zinc-600 flex items-center gap-1.5"><CalendarClock size={12}/> {formatDate(departureTime)} • {formatTime(departureTime)}</p>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <div>
-                            <p className="text-[9px] md:text-[10px] font-black text-zinc-400 uppercase mb-1">Rute</p>
-                            <p className="font-bold text-xs md:text-sm flex items-center gap-1 truncate text-zinc-700">{originName} → {destName}</p>
-                          </div>
-                          <div>
-                            <p className="text-[9px] md:text-[10px] font-black text-zinc-400 uppercase mb-1">Kursi ({tickets.length})</p>
-                            <p className="font-black text-xs md:text-sm text-blue-600 uppercase">
-                              {tickets.length > 0 ? tickets.map((t: any) => t.seatNumber).join(', ') : '-'}
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* STATUS SPECIFIC VIEWS */}
-                        {isTrulyRefunded && (
-                          <div className="bg-blue-50 border-2 border-blue-500 p-4 rounded-xl flex items-center justify-between gap-4">
-                            <div className="flex items-center gap-2 text-blue-700">
-                              <CheckCircle2 size={18} />
-                              <div>
-                                <p className="font-black text-[10px] uppercase">Refund Selesai</p>
-                                <p className="text-[9px] font-bold">Dana telah dikembalikan.</p>
+                            <div className="flex justify-between items-center mb-6 border-b-4 border-black pb-4">
+                              {/* PERBAIKAN: Penambahan text-black eksplisit */}
+                              <h1 className="text-3xl font-black italic uppercase text-black">LaloBus <span className="text-xl text-zinc-500 font-bold not-italic ml-2">Boarding Pass</span></h1>
+                              <div className="text-right">
+                                <p className="text-sm font-black text-zinc-600 uppercase">Kode Booking</p>
+                                {/* PERBAIKAN: Penambahan text-black eksplisit */}
+                                <p className="text-2xl font-black bg-zinc-100 text-black px-3 py-1 rounded border-2 border-black inline-block mt-1">#{booking.bookingCode}</p>
                               </div>
                             </div>
-                            {booking.refundProofUrl && (
-                              <button onClick={() => setPreviewProof(booking.refundProofUrl)} className="bg-white border-2 border-black text-black px-3 py-1.5 rounded-lg font-black uppercase text-[8px] shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:translate-y-0.5"><Eye size={12}/></button>
-                            )}
+
+                            <div className="flex items-center gap-4 mb-6">
+                              <div className="w-16 h-16 border-2 border-black rounded-xl overflow-hidden bg-white">
+                                {poLogo ? <img src={poLogo} alt="Logo" className="w-full h-full object-cover" /> : <Bus size={32} className="m-auto mt-4 text-black"/>}
+                              </div>
+                              <div>
+                                {/* PERBAIKAN: Penambahan text-black eksplisit */}
+                                <h2 className="text-2xl font-black uppercase italic text-black">{poName}</h2>
+                                <p className="text-sm font-bold text-zinc-800">{booking.trip?.bus?.busType?.name || 'Bus'}</p>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-6 mb-6">
+                              <div className="bg-zinc-50 p-4 rounded-xl border-2 border-black">
+                                <p className="text-xs font-black text-zinc-600 uppercase mb-1">Keberangkatan</p>
+                                <p className="text-lg font-black text-black">{originName}</p>
+                                <p className="text-sm font-bold text-zinc-800 mt-2">{formatDate(departureTime)}</p>
+                                <p className="text-sm font-bold text-zinc-800">{formatTime(departureTime)} WITA</p>
+                              </div>
+                              <div className="bg-zinc-50 p-4 rounded-xl border-2 border-black">
+                                <p className="text-xs font-black text-zinc-600 uppercase mb-1">Tujuan</p>
+                                <p className="text-lg font-black text-black">{destName}</p>
+                                <p className="text-sm font-bold text-zinc-800 mt-2">Total Harga</p>
+                                <p className="text-sm font-bold text-zinc-800">{formatRupiah(booking.finalAmount)}</p>
+                              </div>
+                            </div>
+
+                            <div>
+                              <p className="text-sm font-black text-black uppercase mb-3 border-b-2 border-black pb-1">Daftar Penumpang ({tickets.length})</p>
+                              <div className="grid grid-cols-2 gap-3">
+                                {tickets.map((t: any, idx: number) => (
+                                  <div key={idx} className="flex justify-between items-center bg-zinc-100 px-4 py-2 rounded-lg border-2 border-black text-black">
+                                    <div>
+                                      <p className="font-bold text-black text-sm">{t.passengerName}</p>
+                                      <p className="font-medium text-zinc-700 text-xs">{t.passengerAge} Tahun</p>
+                                    </div>
+                                    <div className="text-right">
+                                      <p className="font-black text-zinc-600 text-[10px] uppercase">Kursi</p>
+                                      <p className="font-black text-blue-700 text-lg">{t.seatNumber}</p>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
                           </div>
-                        )}
-
-                        {booking.status === 'REFUND_REJECTED' && (
-                          <div className="bg-red-50 border-2 border-red-500 p-4 rounded-xl">
-                            <p className="font-black text-[10px] uppercase text-red-600 flex items-center gap-1"><AlertCircle size={14}/> Refund Ditolak</p>
-                            <p className="font-bold text-[9px] text-red-800 mt-1 italic">"{booking.refundRejectionReason}"</p>
-                          </div>
-                        )}
-
-                        {/* ACTIONS */}
-                        {booking.status === 'SUCCESS' && (
-                          <div className="flex flex-wrap gap-2 md:gap-3 mt-2">
-                            <button className="flex-1 bg-black text-white px-4 py-3 rounded-xl font-black uppercase italic text-[10px] hover:bg-yellow-400 hover:text-black transition-all shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] active:translate-y-0.5 flex items-center justify-center gap-2">
-                              <Download size={14}/> Tiket
-                            </button>
-                            <button 
-                              onClick={() => router.push(`/refund/${booking.bookingCode}`)}
-                              className="flex-1 bg-white border-2 border-black text-black px-4 py-3 rounded-xl font-black uppercase italic text-[10px] hover:bg-red-500 hover:text-white transition-all shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] active:translate-y-0.5 flex items-center justify-center gap-2"
-                            >
-                              <Ban size={14}/> Refund
-                            </button>
-                            <button 
-                              onClick={() => setReviewModal({ isOpen: true, poBusId: booking.trip.poBus.id, poName: booking.trip.poBus.name })}
-                              className="w-full md:w-auto bg-yellow-100 border-2 border-yellow-400 text-yellow-700 px-4 py-3 rounded-xl font-black uppercase italic text-[10px] hover:bg-yellow-400 hover:text-black transition-all shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] active:translate-y-0.5 flex items-center justify-center gap-2"
-                            >
-                              <Star size={14}/> Review
-                            </button>
-                          </div>
-                        )}
-
-                        {booking.status === 'PENDING' && booking.paymentDetails?.redirect_url && (
-                           <a href={booking.paymentDetails.redirect_url} className="w-full bg-black text-white py-3 rounded-xl font-black uppercase text-center text-xs hover:bg-yellow-400 hover:text-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
-                              Bayar Sekarang
-                           </a>
-                        )}
-                      </div>
-
-                      {/* QR CODE SISI KANAN / BAWAH */}
-                      <div className={`p-6 flex flex-col items-center justify-center relative overflow-hidden shrink-0 ${booking.status === 'SUCCESS' ? 'bg-yellow-400' : 'bg-zinc-200'}`}>
-                        <div className="absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 bg-zinc-50 rounded-full border-r-4 border-black hidden md:block"></div>
-                        <div className="absolute -top-3 left-1/2 -translate-x-1/2 w-6 h-6 bg-zinc-50 rounded-full border-b-4 border-black md:hidden"></div>
-                        
-                        <div className={`p-3 border-4 border-black rounded-2xl shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] mb-4 ${booking.status === 'SUCCESS' ? 'bg-white' : 'bg-zinc-300 opacity-50'}`}>
-                          {booking.status === 'SUCCESS' ? <QRCode value={booking.bookingCode} size={100} /> : <div className="w-[100px] h-[100px] flex items-center justify-center font-black text-[10px] text-zinc-500 text-center">QR TIDAK<br/>AKTIF</div>}
                         </div>
-                        {booking.status === 'SUCCESS' && (
-                          <p className="text-center font-black text-[8px] md:text-[10px] uppercase tracking-widest leading-tight">Boarding Pass<br/>Scan di Terminal</p>
-                        )}
+
+                        {/* BAGIAN QR CETAK */}
+                        <div className="w-[300px] bg-yellow-400 p-8 flex flex-col items-center justify-center relative">
+                          <div className="absolute -left-4 top-1/2 -translate-y-1/2 w-8 h-8 bg-white rounded-full border-r-4 border-black"></div>
+                          <div className="bg-white p-4 border-4 border-black rounded-3xl shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] mb-6">
+                            <QRCode value={booking.bookingCode} size={180} />
+                          </div>
+                          <h3 className="font-black text-xl uppercase tracking-widest text-black mb-1">Scan Disini</h3>
+                          <p className="font-bold text-sm text-black text-center">Tunjukkan QR ini kepada<br/>petugas agen di terminal.</p>
+                        </div>
                       </div>
+                      {/* ========================================= */}
+
+                      {/* TAMPILAN KARTU TIKET UTAMA (UI) */}
+                      <div className="bg-white border-4 border-black rounded-[25px] md:rounded-[30px] overflow-hidden shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] flex flex-col md:flex-row relative z-10">
+                        <div className="flex-1 p-5 md:p-8 border-b-4 md:border-b-0 md:border-r-4 border-black flex flex-col gap-6">
+                          <div className="flex justify-between items-start">
+                            <div>
+                              <p className="text-[8px] md:text-[10px] font-black text-zinc-500 uppercase tracking-widest mb-1">Booking Code</p>
+                              <p className="font-bold text-xs md:text-sm bg-zinc-100 px-3 py-1 rounded border-2 border-black inline-block">#{booking.bookingCode}</p>
+                            </div>
+                            <div className={`px-3 py-1.5 border-2 border-black rounded-full font-black text-[8px] md:text-[10px] uppercase shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] ${statusColor}`}>
+                              {statusLabel}
+                            </div>
+                          </div>
+
+                          <div className="flex gap-4 items-center bg-zinc-50 p-3 md:p-4 rounded-2xl border-2 border-dashed border-zinc-300">
+                            <div className="w-12 h-12 md:w-16 md:h-16 bg-white border-2 border-black rounded-full flex items-center justify-center overflow-hidden shrink-0">
+                              {poLogo ? <img src={poLogo} alt="Logo" className="w-full h-full object-cover" /> : <Bus size={24}/>}
+                            </div>
+                            <div className="overflow-hidden">
+                              <h3 className="text-lg md:text-2xl font-black uppercase italic leading-none mb-1 truncate">{poName}</h3>
+                              <p className="text-[10px] md:text-xs font-bold text-zinc-600 flex items-center gap-1.5"><CalendarClock size={12}/> {formatDate(departureTime)} • {formatTime(departureTime)}</p>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                            <div>
+                              <p className="text-[9px] md:text-[10px] font-black text-zinc-500 uppercase mb-1">Rute</p>
+                              <p className="font-bold text-xs md:text-sm flex items-center gap-1 truncate text-zinc-800">{originName} → {destName}</p>
+                            </div>
+                            <div>
+                              <p className="text-[9px] md:text-[10px] font-black text-zinc-500 uppercase mb-1">Total Penumpang</p>
+                              <p className="font-bold text-xs md:text-sm flex items-center gap-1 text-zinc-800"><Users size={14}/> {tickets.length} Orang</p>
+                            </div>
+                            <div className="col-span-2 md:col-span-1">
+                              <p className="text-[9px] md:text-[10px] font-black text-zinc-500 uppercase mb-1">Total Harga</p>
+                              <p className="font-black text-xs md:text-sm text-black uppercase">{formatRupiah(booking.finalAmount)}</p>
+                            </div>
+                          </div>
+
+                          {/* ACTIONS */}
+                          {booking.status === 'SUCCESS' && (
+                            <div className="flex flex-wrap gap-2 mt-2 pt-4 border-t-2 border-dashed border-zinc-200">
+                              <button 
+                                onClick={() => setDetailModal(booking)}
+                                className="flex-1 bg-blue-100 border-2 border-blue-600 text-blue-700 px-3 py-2.5 md:py-3 rounded-xl font-black uppercase italic text-[10px] hover:bg-blue-600 hover:text-white transition-all shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] active:translate-y-0.5 flex items-center justify-center gap-2"
+                              >
+                                <Info size={14}/> Detail
+                              </button>
+                              <button 
+                                onClick={() => handleDownloadPDF(booking.bookingCode)}
+                                disabled={downloadingId === booking.bookingCode}
+                                className="flex-1 bg-black text-white px-3 py-2.5 md:py-3 rounded-xl font-black uppercase italic text-[10px] hover:bg-yellow-400 hover:text-black transition-all shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] active:translate-y-0.5 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                              >
+                                {downloadingId === booking.bookingCode ? <Loader2 size={14} className="animate-spin"/> : <Download size={14}/>} 
+                                {downloadingId === booking.bookingCode ? 'Memproses...' : 'Unduh'}
+                              </button>
+                              <button 
+                                onClick={() => router.push(`/refund/${booking.bookingCode}`)}
+                                className="flex-1 bg-white border-2 border-black text-black px-3 py-2.5 md:py-3 rounded-xl font-black uppercase italic text-[10px] hover:bg-red-500 hover:text-white transition-all shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] active:translate-y-0.5 flex items-center justify-center gap-2"
+                              >
+                                <Ban size={14}/> Refund
+                              </button>
+                              <button 
+                                onClick={() => setReviewModal({ isOpen: true, poBusId: booking.trip.poBus.id, poName: booking.trip.poBus.name })}
+                                className="w-full md:w-auto bg-yellow-100 border-2 border-yellow-400 text-yellow-700 px-4 py-2.5 md:py-3 rounded-xl font-black uppercase italic text-[10px] hover:bg-yellow-400 hover:text-black transition-all shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] active:translate-y-0.5 flex items-center justify-center gap-2"
+                              >
+                                <Star size={14}/>
+                              </button>
+                            </div>
+                          )}
+
+                          {booking.status === 'PENDING' && booking.paymentDetails?.redirect_url && (
+                             <a href={booking.paymentDetails.redirect_url} className="w-full bg-black text-white py-3 rounded-xl font-black uppercase text-center text-xs hover:bg-yellow-400 hover:text-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] block">
+                                Bayar Sekarang
+                             </a>
+                          )}
+                        </div>
+
+                        {/* QR CODE SISI KANAN / BAWAH */}
+                        <div className={`p-6 flex flex-col items-center justify-center relative overflow-hidden shrink-0 ${booking.status === 'SUCCESS' ? 'bg-yellow-400' : 'bg-zinc-200'}`}>
+                          <div className="absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 bg-zinc-50 rounded-full border-r-4 border-black hidden md:block"></div>
+                          <div className="absolute -top-3 left-1/2 -translate-x-1/2 w-6 h-6 bg-zinc-50 rounded-full border-b-4 border-black md:hidden"></div>
+                          
+                          <div className={`p-3 border-4 border-black rounded-2xl shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] mb-4 ${booking.status === 'SUCCESS' ? 'bg-white' : 'bg-zinc-300 opacity-50'}`}>
+                            {booking.status === 'SUCCESS' ? <QRCode value={booking.bookingCode} size={100} /> : <div className="w-[100px] h-[100px] flex items-center justify-center font-black text-[10px] text-zinc-500 text-center">QR TIDAK<br/>AKTIF</div>}
+                          </div>
+                          {booking.status === 'SUCCESS' && (
+                            <p className="text-center font-black text-[8px] md:text-[10px] uppercase tracking-widest leading-tight text-black">Boarding Pass<br/>Scan di Terminal</p>
+                          )}
+                        </div>
+                      </div>
+
                     </div>
                   );
                 })}
@@ -344,6 +463,86 @@ export default function OrderHistoryPage() {
           </div>
         </main>
       </div>
+
+      {/* MODAL DETAIL TIKET & PENUMPANG */}
+      {detailModal && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[200] flex items-center justify-center p-4">
+          <div className="bg-white border-4 border-black rounded-[30px] md:rounded-[40px] w-full max-w-2xl max-h-[90vh] overflow-hidden shadow-[20px_20px_0px_0px_rgba(0,0,0,1)] animate-in zoom-in duration-200 flex flex-col">
+            <header className="bg-blue-400 p-6 border-b-4 border-black flex justify-between items-center shrink-0">
+              <div>
+                <h3 className="font-black uppercase italic text-lg md:text-xl text-black leading-none">Detail Perjalanan</h3>
+                <p className="font-bold text-xs text-blue-900 mt-1">#{detailModal.bookingCode}</p>
+              </div>
+              <button onClick={() => setDetailModal(null)} className="bg-black text-white p-2 rounded-full border-2 border-black hover:rotate-90 transition-all shrink-0"><X size={18}/></button>
+            </header>
+            
+            <div className="p-6 md:p-8 overflow-y-auto custom-scrollbar flex flex-col gap-8">
+              {/* Info Rute & Waktu */}
+              <div className="flex flex-col md:flex-row gap-6 justify-between bg-zinc-50 border-2 border-black rounded-2xl p-5">
+                <div className="flex-1">
+                  <p className="text-[10px] font-black text-zinc-500 uppercase mb-1">Keberangkatan</p>
+                  <p className="font-black text-base text-black">{detailModal.trip?.originTerminal?.cityName}</p>
+                  <p className="font-bold text-xs text-zinc-700">{detailModal.trip?.originTerminal?.name}</p>
+                  <p className="font-bold text-sm text-blue-700 mt-2">{formatDate(detailModal.trip?.departureTime)} • {formatTime(detailModal.trip?.departureTime)}</p>
+                </div>
+                <div className="hidden md:flex flex-col items-center justify-center text-zinc-300">
+                  <Bus size={24} />
+                  <div className="w-full h-0.5 bg-zinc-300 border-dashed my-2"></div>
+                </div>
+                <div className="flex-1 md:text-right">
+                  <p className="text-[10px] font-black text-zinc-500 uppercase mb-1">Tujuan</p>
+                  <p className="font-black text-base text-black">{detailModal.trip?.destinationTerminal?.cityName}</p>
+                  <p className="font-bold text-xs text-zinc-700">{detailModal.trip?.destinationTerminal?.name}</p>
+                  <p className="font-bold text-sm text-blue-700 mt-2">{formatDate(detailModal.trip?.arrivalTime)} • {formatTime(detailModal.trip?.arrivalTime)}</p>
+                </div>
+              </div>
+
+              {/* Fasilitas Bus */}
+              <div>
+                <h4 className="font-black text-sm uppercase text-black border-l-4 border-yellow-400 pl-3 mb-4">Informasi Bus & Fasilitas</h4>
+                <div className="bg-white border-2 border-black rounded-xl p-4 flex flex-wrap gap-3">
+                  <div className="w-full mb-2">
+                    <p className="font-black text-base">{detailModal.trip?.bus?.name} <span className="text-sm text-zinc-500 font-bold ml-2">({detailModal.trip?.bus?.busType?.name})</span></p>
+                  </div>
+                  {detailModal.trip?.bus?.facilities?.map((fac: any) => (
+                    <span key={fac.id} className="text-[10px] font-bold uppercase bg-yellow-100 text-yellow-800 border-2 border-yellow-400 px-3 py-1.5 rounded-lg flex items-center gap-1.5">
+                      {fac.name.toLowerCase().includes('ac') && <Wind size={12}/>}
+                      {fac.name.toLowerCase().includes('tv') && <MonitorPlay size={12}/>}
+                      {fac.name.toLowerCase().includes('wi-fi') && <Wifi size={12}/>}
+                      {fac.name.toLowerCase().includes('snack') && <Coffee size={12}/>}
+                      {fac.name}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Daftar Penumpang Lengkap */}
+              <div>
+                <h4 className="font-black text-sm uppercase text-black border-l-4 border-blue-400 pl-3 mb-4">Daftar Penumpang ({detailModal.tickets.length})</h4>
+                <div className="space-y-3">
+                  {detailModal.tickets.map((t: any, idx: number) => (
+                    <div key={idx} className="flex justify-between items-center bg-white border-2 border-black p-4 rounded-xl shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+                      <div className="flex items-center gap-4">
+                        <div className="w-10 h-10 bg-blue-100 border-2 border-blue-500 text-blue-700 rounded-full flex items-center justify-center font-black">
+                          {idx + 1}
+                        </div>
+                        <div>
+                          <p className="font-black text-sm text-black">{t.passengerName}</p>
+                          <p className="font-bold text-xs text-zinc-500">{t.passengerAge} Tahun</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[10px] font-black uppercase text-zinc-500 mb-0.5">Kursi</p>
+                        <p className="font-black text-xl text-blue-700 leading-none">{t.seatNumber}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MODAL REVIEW */}
       {reviewModal.isOpen && (

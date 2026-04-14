@@ -2,13 +2,34 @@
 import React, { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { customerApi } from '@/features/customer/services/customerApi';
-import { ArrowLeft, Loader2, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Loader2, AlertTriangle, CheckCircle2, Building } from 'lucide-react';
 import Link from 'next/link';
 import AlertModal from '@/components/ui/AlertModal';
 
 interface PageProps {
   params: Promise<{ bookingCode: string }>;
 }
+
+// --- DAFTAR BANK & E-WALLET LOKAL (PENGGANTI API) ---
+const BANK_LIST = [
+  { code: '', name: 'Pilih Bank / E-Wallet', min: 0, max: 0, type: '' },
+  // Bank Konvensional & Syariah
+  { code: 'BCA', name: 'BCA (Bank Central Asia)', min: 10, max: 10, type: 'BANK' },
+  { code: 'MANDIRI', name: 'Bank Mandiri', min: 13, max: 13, type: 'BANK' },
+  { code: 'BNI', name: 'BNI (Bank Negara Indonesia)', min: 10, max: 10, type: 'BANK' },
+  { code: 'BRI', name: 'BRI (Bank Rakyat Indonesia)', min: 15, max: 15, type: 'BANK' },
+  { code: 'BSI', name: 'BSI (Bank Syariah Indonesia)', min: 10, max: 10, type: 'BANK' },
+  { code: 'CIMB', name: 'CIMB Niaga', min: 13, max: 13, type: 'BANK' },
+  { code: 'PERMATA', name: 'Bank Permata', min: 10, max: 10, type: 'BANK' },
+  { code: 'JAGO', name: 'Bank Jago', min: 10, max: 12, type: 'BANK' },
+  { code: 'SEABANK', name: 'SeaBank', min: 12, max: 12, type: 'BANK' },
+  // E-Wallet
+  { code: 'GOPAY', name: 'GoPay', min: 10, max: 13, type: 'E-WALLET' },
+  { code: 'DANA', name: 'DANA', min: 10, max: 13, type: 'E-WALLET' },
+  { code: 'OVO', name: 'OVO', min: 10, max: 13, type: 'E-WALLET' },
+  { code: 'SHOPEEPAY', name: 'ShopeePay', min: 10, max: 13, type: 'E-WALLET' },
+  { code: 'LINKAJA', name: 'LinkAja', min: 10, max: 13, type: 'E-WALLET' },
+];
 
 export default function RefundRequestPage({ params }: PageProps) {
   const router = useRouter();
@@ -27,9 +48,10 @@ export default function RefundRequestPage({ params }: PageProps) {
 
   // Form State
   const [reason, setReason] = useState('Ingin mengubah jadwal');
-  const [bankName, setBankName] = useState('');
+  const [selectedBankCode, setSelectedBankCode] = useState('');
   const [bankAccount, setBankAccount] = useState('');
   const [accountName, setAccountName] = useState('');
+  const [accountError, setAccountError] = useState(''); // State error validasi rekening
 
   useEffect(() => {
     if (bookingCode) {
@@ -45,14 +67,41 @@ export default function RefundRequestPage({ params }: PageProps) {
 
   const formatRupiah = (price: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(price);
 
+  // Validasi Real-time untuk Nomor Rekening
+  const handleAccountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    // Hanya izinkan input angka
+    const value = e.target.value.replace(/\D/g, '');
+    setBankAccount(value);
+    
+    const bank = BANK_LIST.find(b => b.code === selectedBankCode);
+    if (bank && value.length > 0) {
+      if (value.length < bank.min) {
+        setAccountError(`Nomor ${bank.type === 'BANK' ? 'rekening' : 'HP'} ${bank.name} minimal ${bank.min} digit.`);
+      } else if (value.length > bank.max) {
+        setAccountError(`Nomor ${bank.type === 'BANK' ? 'rekening' : 'HP'} ${bank.name} maksimal ${bank.max} digit.`);
+      } else {
+        setAccountError('');
+      }
+    } else {
+      setAccountError('');
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!bankName || !bankAccount || !accountName) {
-      return setAlertConfig({ isOpen: true, title: 'Perhatian', message: 'Harap lengkapi data rekening untuk pengembalian dana.', type: 'error' });
+    
+    const bank = BANK_LIST.find(b => b.code === selectedBankCode);
+    
+    if (!bank || !bank.code) {
+      return setAlertConfig({ isOpen: true, title: 'Perhatian', message: 'Silakan pilih Bank atau E-Wallet terlebih dahulu.', type: 'error' });
+    }
+    
+    if (accountError || !bankAccount || !accountName) {
+      return setAlertConfig({ isOpen: true, title: 'Perhatian', message: 'Harap periksa kembali nomor rekening dan nama pemilik.', type: 'error' });
     }
 
     setSubmitting(true);
-    const combinedReason = `[Refund via ${bankName} - ${bankAccount} a/n ${accountName}] Alasan: ${reason}`;
+    const combinedReason = `[Refund via ${bank.name} - ${bankAccount} a/n ${accountName.toUpperCase()}] Alasan: ${reason}`;
 
     try {
       await customerApi.requestRefund(bookingCode, combinedReason);
@@ -77,6 +126,9 @@ export default function RefundRequestPage({ params }: PageProps) {
   const penaltyRate = 0.25; 
   const penaltyAmount = (booking.totalAmount || 0) * penaltyRate;
   const refundAmount = (booking.totalAmount || 0) - penaltyAmount;
+  
+  // Ambil deadline dari API PO (fallback 24 jam jika null)
+  const deadlineHours = booking.trip?.poBus?.refundDeadlineHours ?? 24;
 
   if (success) {
     return (
@@ -127,22 +179,63 @@ export default function RefundRequestPage({ params }: PageProps) {
               </div>
 
               <div>
-                <label className="text-[10px] font-black uppercase text-zinc-500 tracking-widest block mb-2">Nama Bank / E-Wallet</label>
-                <input required type="text" placeholder="Contoh: BCA / Mandiri / GoPay" value={bankName} onChange={e => setBankName(e.target.value)} className="w-full p-4 border-2 border-black rounded-xl font-bold outline-none focus:bg-yellow-50" />
+                <label className="text-[10px] font-black uppercase text-zinc-500 tracking-widest block mb-2">Pilih Bank / E-Wallet Tujuan Refund</label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none">
+                    <Building size={16} className="text-zinc-400" />
+                  </div>
+                  <select 
+                    required 
+                    value={selectedBankCode} 
+                    onChange={e => {
+                      setSelectedBankCode(e.target.value);
+                      setBankAccount(''); // Reset nomer saat bank diganti
+                      setAccountError('');
+                    }} 
+                    className="w-full p-4 pl-12 border-2 border-black rounded-xl font-bold bg-white outline-none cursor-pointer focus:border-yellow-400 appearance-none"
+                  >
+                    {BANK_LIST.map((bank, index) => (
+                      <option key={index} value={bank.code} disabled={bank.code === ''}>
+                        {bank.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div>
-                <label className="text-[10px] font-black uppercase text-zinc-500 tracking-widest block mb-2">Nomor Rekening / HP</label>
-                <input required type="text" placeholder="1234567890" value={bankAccount} onChange={e => setBankAccount(e.target.value)} className="w-full p-4 border-2 border-black rounded-xl font-black tracking-widest text-blue-600 outline-none focus:bg-yellow-50" />
+                <label className="text-[10px] font-black uppercase text-zinc-500 tracking-widest block mb-2">Nomor Rekening / No. HP E-Wallet</label>
+                <input 
+                  required 
+                  type="text" 
+                  disabled={!selectedBankCode}
+                  placeholder={selectedBankCode ? "Masukkan nomor..." : "Pilih bank terlebih dahulu"} 
+                  value={bankAccount} 
+                  onChange={handleAccountChange} 
+                  className={`w-full p-4 border-2 rounded-xl font-black tracking-widest outline-none transition-all ${
+                    !selectedBankCode ? 'bg-zinc-100 border-zinc-300 text-zinc-400 cursor-not-allowed' : 
+                    accountError ? 'border-red-500 text-red-600 bg-red-50' : 
+                    'border-black text-blue-600 focus:bg-yellow-50'
+                  }`} 
+                />
+                {accountError && <p className="text-[10px] font-bold text-red-600 mt-2 ml-1">{accountError}</p>}
               </div>
 
               <div>
                 <label className="text-[10px] font-black uppercase text-zinc-500 tracking-widest block mb-2">Nama Pemilik Rekening</label>
-                <input required type="text" placeholder="Sesuai nama di rekening" value={accountName} onChange={e => setAccountName(e.target.value)} className="w-full p-4 border-2 border-black rounded-xl font-bold outline-none focus:bg-yellow-50" />
+                <input 
+                  required 
+                  type="text" 
+                  disabled={!selectedBankCode}
+                  placeholder="Sesuai nama di buku tabungan/aplikasi" 
+                  value={accountName} 
+                  onChange={e => setAccountName(e.target.value.toUpperCase())} 
+                  className="w-full p-4 border-2 border-black rounded-xl font-bold outline-none focus:bg-yellow-50 disabled:bg-zinc-100 disabled:border-zinc-300 uppercase" 
+                />
               </div>
             </div>
             
-            <button type="submit" disabled={submitting} className="lg:hidden w-full bg-black text-white py-5 rounded-2xl font-black uppercase italic hover:bg-yellow-400 hover:text-black transition-all shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] active:translate-y-1 active:shadow-none flex justify-center items-center gap-2">
+            <button type="submit" disabled={submitting || !!accountError} className="lg:hidden w-full bg-black text-white py-5 rounded-2xl font-black uppercase italic hover:bg-yellow-400 hover:text-black transition-all shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] active:translate-y-1 active:shadow-none flex justify-center items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
               {submitting ? <Loader2 className="animate-spin" /> : 'AJUKAN REFUND SEKARANG'}
             </button>
           </div>
@@ -168,13 +261,14 @@ export default function RefundRequestPage({ params }: PageProps) {
               </div>
             </div>
 
-            <button type="submit" disabled={submitting} className="hidden lg:flex w-full bg-black text-white py-5 rounded-2xl font-black uppercase italic hover:bg-yellow-400 hover:text-black transition-all shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] active:translate-y-1 active:shadow-none justify-center items-center gap-2">
+            <button type="submit" disabled={submitting || !!accountError} className="hidden lg:flex w-full bg-black text-white py-5 rounded-2xl font-black uppercase italic hover:bg-yellow-400 hover:text-black transition-all shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] active:translate-y-1 active:shadow-none justify-center items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
               {submitting ? <Loader2 className="animate-spin" /> : 'AJUKAN REFUND'}
             </button>
 
+            {/* INFO DEADLINE DINAMIS */}
             <div className="p-4 bg-yellow-100 border-2 border-yellow-400 rounded-xl flex gap-3 text-yellow-800">
               <AlertTriangle size={24} className="shrink-0" />
-              <p className="text-[10px] font-bold leading-relaxed">Pengajuan refund hanya bisa dilakukan maksimal 24 jam sebelum keberangkatan.</p>
+              <p className="text-[10px] font-bold leading-relaxed">Kebijakan PO: Pengajuan refund hanya bisa dilakukan maksimal <b>{deadlineHours} jam</b> sebelum keberangkatan.</p>
             </div>
           </div>
         </form>

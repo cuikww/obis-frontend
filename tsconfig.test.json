@@ -1,0 +1,10 @@
+// tsconfig.test.json
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "commonjs",      // Jest butuh CommonJS
+    "moduleResolution": "node", // bukan "bundler"
+    "types": ["jest", "node"]
+  },
+  "exclude": ["node_modules"]
+}

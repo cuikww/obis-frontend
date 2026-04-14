@@ -5,7 +5,7 @@ import { poApi } from '@/features/admin-po/services/poApi';
 import { supabase } from '@/lib/supabase';
 import { 
   Loader2, Upload, Camera, Building2, MapPin, 
-  Phone, Mail, FileText, CheckCircle2 
+  Phone, Mail, FileText, CheckCircle2, Clock 
 } from 'lucide-react';
 import { UpdatePORequest } from '@/features/admin-po/types';
 import ImageCropperModal from '@/features/admin-po/components/ImageCropperModal';
@@ -60,23 +60,23 @@ export default function ProfilePOPage() {
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
 
-  // State untuk Alert Custom
   const [alertConfig, setAlertConfig] = useState({ 
     isOpen: false, title: '', message: '', type: 'info' as 'info'|'success'|'error' 
   });
 
-  // State untuk Cropper
   const [showCropper, setShowCropper] = useState(false);
   const [imageToCrop, setImageToCrop] = useState<string | null>(null);
   const [originalFile, setOriginalFile] = useState<File | null>(null);
 
-  const [formData, setFormData] = useState<UpdatePORequest>({
+  // ✅ Tambahkan property refundDeadlineHours ke State Form
+  const [formData, setFormData] = useState<any>({
     name: '',
     address: '',
     contactNumber: '',
     logoUrl: '',
     description: '',
-    email: ''
+    email: '',
+    refundDeadlineHours: 24 // Default 24
   });
 
   const poBusId = user?.poBusId;
@@ -97,7 +97,8 @@ export default function ProfilePOPage() {
         contactNumber: data.contactNumber || '',
         logoUrl: data.logoUrl || '',
         description: data.description || '',
-        email: data.email || user?.email || '' 
+        email: data.email || user?.email || '',
+        refundDeadlineHours: data.refundDeadlineHours ?? 24 // Load dari API
       });
     } catch (error) {
       console.error("Gagal memuat profil PO:", error);
@@ -112,10 +113,8 @@ export default function ProfilePOPage() {
 
     if (file.size > 2 * 1024 * 1024) {
       setAlertConfig({
-        isOpen: true,
-        title: 'Batas Ukuran File',
-        message: 'Ukuran file maksimal yang diperbolehkan adalah 2MB.',
-        type: 'error'
+        isOpen: true, title: 'Batas Ukuran File',
+        message: 'Ukuran file maksimal yang diperbolehkan adalah 2MB.', type: 'error'
       });
       return;
     }
@@ -151,14 +150,12 @@ export default function ProfilePOPage() {
       if (uploadError) throw uploadError;
 
       const { data } = supabase.storage.from('po-logos').getPublicUrl(fileName);
-      setFormData(prev => ({ ...prev, logoUrl: data.publicUrl }));
+      setFormData((prev: any) => ({ ...prev, logoUrl: data.publicUrl }));
       
     } catch (err: any) {
       setAlertConfig({
-        isOpen: true,
-        title: 'Kegagalan Unggah',
-        message: 'Terjadi kesalahan saat mengunggah logo: ' + err.message,
-        type: 'error'
+        isOpen: true, title: 'Kegagalan Unggah',
+        message: 'Terjadi kesalahan saat mengunggah logo: ' + err.message, type: 'error'
       });
     } finally {
       setUploadingLogo(false);
@@ -173,19 +170,20 @@ export default function ProfilePOPage() {
 
     setSaving(true);
     try {
-      await poApi.updateProfile(poBusId, formData);
+      // Pastikan konversi ke integer sebelum dikirim
+      const payload = {
+        ...formData,
+        refundDeadlineHours: parseInt(formData.refundDeadlineHours) || 0
+      };
+      await poApi.updateProfile(poBusId, payload);
       setAlertConfig({
-        isOpen: true,
-        title: 'Pembaruan Berhasil',
-        message: 'Profil Perusahaan Otobus Anda telah berhasil diperbarui.',
-        type: 'success'
+        isOpen: true, title: 'Pembaruan Berhasil',
+        message: 'Profil Perusahaan Otobus Anda telah berhasil diperbarui.', type: 'success'
       });
     } catch (error: any) {
       setAlertConfig({
-        isOpen: true,
-        title: 'Pembaruan Gagal',
-        message: error.response?.data?.message || 'Gagal menyimpan perubahan profil.',
-        type: 'error'
+        isOpen: true, title: 'Pembaruan Gagal',
+        message: error.response?.data?.message || 'Gagal menyimpan perubahan profil.', type: 'error'
       });
     } finally {
       setSaving(false);
@@ -207,13 +205,11 @@ export default function ProfilePOPage() {
         onClose={() => setAlertConfig({ ...alertConfig, isOpen: false })} 
       />
 
-      {/* HEADER KONSISTEN DENGAN HALAMAN ASET */}
       <header className="border-b-4 border-black pb-8 bg-white p-8 rounded-4xl shadow-sm">
         <h2 className="text-4xl font-black uppercase italic tracking-tighter">Pengaturan PO</h2>
         <p className="text-xs font-bold text-zinc-500 mt-2 uppercase tracking-widest">Kelola identitas publik dan kontak resmi perusahaan</p>
       </header>
 
-      {/* MAIN CONTENT GRID */}
       <div className="flex flex-col lg:flex-row gap-10 items-start">
         
         {/* SIDEBAR KIRI: UPLOAD LOGO */}
@@ -317,6 +313,25 @@ export default function ProfilePOPage() {
                 />
               </div>
 
+              {/* ✅ FORM INPUT KEBIJAKAN REFUND BARU */}
+              <div className="pt-6 border-t-4 border-black border-dashed mt-6">
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black uppercase text-zinc-500 tracking-widest ml-1 flex items-center gap-1.5"><Clock size={12}/> Batas Waktu Refund (Jam)</label>
+                  <div className="flex items-center gap-3">
+                    <input 
+                      type="number" required min="0"
+                      value={formData.refundDeadlineHours}
+                      onChange={(e) => setFormData({...formData, refundDeadlineHours: e.target.value})}
+                      className="w-32 p-4 border-2 border-black rounded-xl font-black text-xl text-black outline-none focus:bg-yellow-50 transition-colors text-center"
+                    />
+                    <span className="font-bold text-zinc-600 text-sm">Jam sebelum jadwal keberangkatan</span>
+                  </div>
+                  <p className="text-[10px] font-bold text-blue-600 mt-2 bg-blue-50 p-3 rounded-lg border-2 border-blue-200">
+                    *Penumpang tidak bisa membatalkan/refund tiket jika waktu keberangkatan kurang dari batas ini. (Standar sistem: 24 Jam)
+                  </p>
+                </div>
+              </div>
+
             </div>
 
             <div className="p-6 bg-zinc-50 border-t-4 border-black flex justify-end gap-4">
@@ -336,7 +351,6 @@ export default function ProfilePOPage() {
         </div>
       </div>
 
-      {/* MODAL CROPPER */}
       {showCropper && imageToCrop && (
         <ImageCropperModal
           image={imageToCrop}
