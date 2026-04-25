@@ -8,15 +8,28 @@ export const AuthLayout = ({ children, title, subtitle }: any) => {
         <h1 className="text-7xl font-black italic mb-4 tracking-tighter uppercase leading-none">
           Lalo<span className="text-white drop-shadow-[4px_4px_0px_rgba(0,0,0,1)]">Bus</span>
         </h1>
+        
         <p className="text-2xl font-black leading-tight mb-12 max-w-md uppercase italic tracking-tight">
           {subtitle}
         </p>
-        <div className="w-full aspect-video bg-white/30 rounded-3xl border-4 border-dashed border-black/20 flex items-center justify-center shadow-inner">
-           <span className="font-black opacity-20 italic text-4xl uppercase tracking-widest -rotate-6">Bus Illustration</span>
+
+        {/* Container Ilustrasi Bus */}
+        <div className="w-full bg-white aspect-video rounded-2xl border-4 border-black flex items-center justify-center shadow-[12px_12px_0px_0px_rgba(0,0,0,1)] overflow-hidden p-8 relative">
+           {/* Mengakses file dari folder public */}
+           <img 
+            src="/bus-side-view.svg" 
+            alt="LaloBus Illustration" 
+            className="w-full h-full object-contain"
+           />
+           
+           {/* Aksen Aspal/Garis Bawah agar bus tidak terlihat melayang */}
+           <div className="absolute bottom-6 left-1/2 -translate-x-1/2 w-3/4 h-1 bg-black/10 rounded-full"></div>
         </div>
         
-        {/* Dekorasi Tambahan agar tidak sepi */}
-        <div className="absolute bottom-10 left-20 opacity-20 font-black text-8xl pointer-events-none select-none uppercase italic">NTB</div>
+        {/* Dekorasi NTB */}
+        <div className="absolute bottom-10 left-20 opacity-20 font-black text-8xl pointer-events-none select-none uppercase italic">
+          NTB
+        </div>
       </div>
 
       {/* Sisi Form */}
@@ -26,8 +39,12 @@ export const AuthLayout = ({ children, title, subtitle }: any) => {
             <h2 className="text-4xl font-black text-black mb-3 uppercase tracking-tighter italic border-l-8 border-yellow-400 pl-4">
               {title}
             </h2>
-            <p className="text-gray-500 font-bold ml-6">Lengkapi data untuk perjalananmu.</p>
+            <p className="text-gray-500 font-bold ml-6">
+              Lengkapi data untuk perjalananmu.
+            </p>
           </div>
+          
+          {/* Form Children */}
           {children}
         </div>
       </div>
