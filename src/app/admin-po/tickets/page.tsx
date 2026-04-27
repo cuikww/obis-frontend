@@ -491,7 +491,7 @@ const handleOfflineSubmit = async (e: React.FormEvent) => {
             {/* ✅ DROPDOWN BARU: Filter Periode Waktu */}
             <div className="md:col-span-3 relative">
               <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400" size={18} />
-              <select className="w-full pl-12 pr-4 py-4 bg-white border-4 border-black rounded-2xl font-black uppercase text-xs appearance-none cursor-pointer shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] focus:bg-yellow-50" value={schedulePeriod} onChange={(e) => setSchedulePeriod(e.target.value)}>
+              <select className="w-full pl-12 pr-4 py-4 bg-white border-4 border-black rounded-2xl font-black uppercase  appearance-none cursor-pointer shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] focus:bg-yellow-50" value={schedulePeriod} onChange={(e) => setSchedulePeriod(e.target.value)}>
                 <option value="UPCOMING">Jadwal Aktif & Mendatang</option>
                 <option value="PAST">Riwayat (Sudah Lewat)</option>
                 <option value="ALL">Semua Waktu</option>
@@ -500,7 +500,7 @@ const handleOfflineSubmit = async (e: React.FormEvent) => {
 
             <div className="md:col-span-3 relative">
               <Filter className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400" size={18} />
-              <select className="w-full pl-12 pr-4 py-4 bg-white border-4 border-black rounded-2xl font-black uppercase text-xs appearance-none cursor-pointer shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] focus:bg-yellow-50" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <select className="w-full pl-12 pr-4 py-4 bg-white border-4 border-black rounded-2xl font-black uppercase appearance-none cursor-pointer shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] focus:bg-yellow-50" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                 <option value="ALL">Semua Status</option>
                 <option value="SCHEDULED">Scheduled</option>
                 <option value="DEPARTED">Departed</option>

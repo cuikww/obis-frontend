@@ -8,7 +8,7 @@ import { jwtDecode } from "jwt-decode";
 import { AuthLayout } from "@/features/auth/components/AuthLayout";
 import Link from "next/link";
 import { User } from "@/features/auth/types";
-import { Loader2, KeyRound, Mail, ChevronRight } from "lucide-react";
+import { Loader2, KeyRound, Mail, ChevronRight, Eye, EyeOff } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -16,6 +16,7 @@ export default function LoginPage() {
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [showPassword,setShowPassword] = useState(false)
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,13 +86,26 @@ export default function LoginPage() {
               Lupa Sandi?
             </Link>
           </div>
-          <div className="relative">
-            <KeyRound className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400" size={18} />
+          <div className="relative group">
+            <KeyRound className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400 group-focus-within:text-black transition-colors" size={18} />
+            
             <input 
-              type="password" required placeholder="********"
-              className="w-full pl-12 pr-4 py-4 rounded-2xl border-2 border-zinc-100 bg-zinc-50 text-black focus:border-black focus:bg-white transition-all outline-none font-bold"
+              type={showPassword ? "text" : "password"} // Dinamis: text atau password
+              required 
+              placeholder="********"
+              className="w-full pl-12 pr-12 py-4 rounded-2xl border-2 border-zinc-100 bg-zinc-50 text-black focus:border-black focus:bg-white transition-all outline-none font-bold"
               onChange={(e) => setFormData({...formData, password: e.target.value})}
             />
+
+            {/* Tombol Mata */}
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-black transition-colors p-1"
+              aria-label={showPassword ? "Sembunyikan sandi" : "Tampilkan sandi"}
+            >
+              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
           </div>
         </div>
         
