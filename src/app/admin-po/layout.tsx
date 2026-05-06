@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { 
   LayoutDashboard, Bus, Ticket, BarChart3, 
-  MessageSquare, Settings, LogOut, ChevronRight, FileText, Menu, X 
+  MessageSquare, Settings, LogOut, ChevronRight, FileText, Menu, X, WalletCards
 } from 'lucide-react';
 import { useAuthStore } from '@/features/auth/store/useAuthStore';
 import AlertModal from '@/components/ui/AlertModal';
@@ -30,7 +30,10 @@ export default function AdminPOLayout({ children }: { children: React.ReactNode 
         { name: 'Manajemen Pembatalan', path: '/admin-po/refunds', icon: FileText },
       ] 
     },
-    { group: "Keuangan", items: [{ name: 'Laporan Transaksi', path: '/admin-po/finance', icon: BarChart3 }] },
+    { group: "Keuangan", items: 
+      [{ name: 'Laporan Transaksi', path: '/admin-po/finance', icon: BarChart3 },
+        { name: 'Pencairan Dana', path: '/admin-po/withdrawals', icon: WalletCards }
+    ] },
     { group: "Marketing", items: [{ name: 'Ulasan & Promo', path: '/admin-po/marketing', icon: MessageSquare }] },
     { group: "Akun", items: [{ name: 'Pengaturan PO', path: '/admin-po/profile', icon: Settings }] }
   ];

@@ -199,17 +199,37 @@ export default function BookingPage({ params }: { params: { tripId: string } }) 
               ) : (
                 <div className="space-y-4">
                   {passengers.map((p, i) => (
-                    <div key={p.seatNumber} className="flex flex-col md:flex-row gap-4 items-center bg-zinc-50 p-5 border-4 border-black rounded-3xl shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
-                      <div className="w-14 h-14 bg-yellow-400 border-4 border-black rounded-2xl flex items-center justify-center font-black text-xl shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] shrink-0">
-                        {p.seatNumber}
+                    <div key={p.seatNumber} className="flex flex-col gap-4 bg-zinc-50 p-6 border-4 border-black rounded-3xl shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+                      <div className="flex items-center gap-4 border-b-2 border-black/5 pb-4">
+                        <div className="w-12 h-12 bg-yellow-400 border-4 border-black rounded-2xl flex items-center justify-center font-black text-xl shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
+                          {p.seatNumber}
+                        </div>
+                        <div className="flex-1">
+                          <p className="text-[10px] font-black uppercase text-zinc-400">Penumpang Kursi {p.seatNumber}</p>
+                          <input type="text" placeholder="Nama Lengkap sesuai KTP" className="w-full bg-transparent font-black text-lg outline-none placeholder:text-zinc-300" 
+                            value={p.name} onChange={e => { const n = [...passengers]; n[i].name = e.target.value; setPassengers(n); }} />
+                        </div>
                       </div>
-                      <div className="flex-1 w-full space-y-1">
-                        <p className="text-[9px] font-black uppercase text-zinc-400 ml-1">Nama Lengkap (KTP)</p>
-                        <input type="text" placeholder="Nama Penumpang" className="w-full p-3 border-2 border-black rounded-xl font-bold outline-none focus:bg-white" value={p.name} onChange={e => { const n = [...passengers]; n[i].name = e.target.value; setPassengers(n); }} />
-                      </div>
-                      <div className="w-full md:w-24 space-y-1">
-                        <p className="text-[9px] font-black uppercase text-zinc-400 ml-1">Umur</p>
-                        <input type="number" placeholder="Thn" className="w-full p-3 border-2 border-black rounded-xl font-bold text-center outline-none focus:bg-white" value={p.age} onChange={e => { const n = [...passengers]; n[i].age = e.target.value; setPassengers(n); }} />
+
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {/* Umur */}
+                        <div className="space-y-1">
+                            <label className="text-[9px] font-black uppercase text-zinc-500 ml-1">Umur</label>
+                            <input type="number" placeholder="Thn" className="w-full p-3 border-2 border-black rounded-xl font-bold outline-none text-xs focus:bg-white" 
+                              value={p.age} onChange={e => { const n = [...passengers]; n[i].age = e.target.value; setPassengers(n); }} />
+                        </div>
+                        
+                        <div className="space-y-1">
+                            <label className="text-[9px] font-black uppercase text-zinc-500 ml-1">Titik Jemput (Opsional)</label>
+                            <input type="text" placeholder="Misal: Indomaret Simpang 3" className="w-full p-3 border-2 border-black rounded-xl font-bold text-xs outline-none focus:bg-white" 
+                              onChange={e => { const n = [...passengers]; (n[i] as any).pickupPoint = e.target.value; setPassengers(n); }} />
+                        </div>
+
+                        <div className="space-y-1">
+                            <label className="text-[9px] font-black uppercase text-zinc-500 ml-1">Titik Turun (Opsional)</label>
+                            <input type="text" placeholder="Misal: Depan Gerbang Kampus" className="w-full p-3 border-2 border-black rounded-xl font-bold text-xs outline-none focus:bg-white" 
+                              onChange={e => { const n = [...passengers]; (n[i] as any).dropoffPoint = e.target.value; setPassengers(n); }} />
+                        </div>
                       </div>
                     </div>
                   ))}

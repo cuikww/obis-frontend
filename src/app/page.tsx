@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/features/auth/store/useAuthStore';
 import { customerApi } from '@/features/customer/services/customerApi';
-import { LogOut, Search as SearchIcon, Loader2, Ticket, Copy, Check } from 'lucide-react';
+import { LogOut, Search as SearchIcon, Loader2, Ticket, Copy, Check, HelpCircle, AlertOctagon } from 'lucide-react';
 
 export default function HomePage() {
   const router = useRouter();
@@ -19,7 +19,7 @@ export default function HomePage() {
   const [date, setDate] = useState('');
   const [pax, setPax] = useState('1');
 
-  // ✅ PERBAIKAN 1: REDIREKSI BERDASARKAN ROLE
+  // REDIREKSI BERDASARKAN ROLE
   useEffect(() => {
     if (user) {
       if (user.role === 'admin-po') {
@@ -81,16 +81,23 @@ export default function HomePage() {
       {/* NAVBAR */}
       <nav className="flex justify-between items-center h-20 bg-white px-6 lg:px-20 border-b-4 border-black sticky top-0 z-50">
         <span className="font-black text-2xl tracking-tighter uppercase italic">LaloBus</span>
+        
         <div className="flex items-center gap-4">
+          <Link href="/guide" className="hidden md:flex items-center gap-2 font-black text-xs uppercase hover:text-yellow-500 transition-colors mr-2">
+            <HelpCircle size={16} /> Panduan
+          </Link>
+
           {user ? (
             <div className="flex items-center gap-2 md:gap-4">
               <Link href="/history" className="flex items-center gap-2 px-4 py-2.5 bg-white border-2 border-black rounded-xl font-black text-[10px] md:text-xs uppercase italic hover:bg-yellow-400 transition-all shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
                 <Ticket size={16} className="text-blue-600" />
                 <span className="hidden sm:inline">Tiket Saya</span>
               </Link>
+
               <div className="h-10 w-10 bg-yellow-400 border-2 border-black rounded-full flex items-center justify-center font-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
                 {user.name.charAt(0).toUpperCase()}
               </div>
+
               <button onClick={handleLogout} className="bg-red-500 text-white p-2.5 rounded-xl border-2 border-black hover:bg-black transition-all shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
                 <LogOut size={18} />
               </button>
@@ -138,7 +145,7 @@ export default function HomePage() {
         </form>
       </section>
 
-      {/* ✅ PERBAIKAN 2: BANNER PROMO (TENGAH & COPY) */}
+      {/* BANNER PROMO */}
       {promos.length > 0 && (
         <section className="max-w-6xl mx-auto px-6 mb-16 flex flex-col gap-6">
           <h3 className="text-black text-2xl font-black uppercase italic tracking-tighter border-l-8 border-yellow-400 pl-4">Promo Sedang Berjalan</h3>
@@ -149,7 +156,6 @@ export default function HomePage() {
 
               return (
                 <div key={promo.id} className={`min-w-75 md:min-w-[320px] h-44 ${bgColors[styleIdx]} rounded-3xl border-4 border-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] flex flex-col justify-center items-center p-6 snap-center relative overflow-hidden group`}>
-                    {/* ✅ BADGE PO DI TENGAH ATAS */}
                     <div className="absolute top-0 left-0 right-0 py-2 bg-black/10 border-b-2 border-black/20 text-center">
                        <span className="text-[9px] font-black uppercase tracking-widest italic">
                          Khusus PO {promo.poBus?.name}
