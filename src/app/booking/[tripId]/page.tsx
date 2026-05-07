@@ -6,9 +6,153 @@ import { customerApi } from '@/features/customer/services/customerApi';
 import { useAuthStore } from '@/features/auth/store/useAuthStore';
 import { 
   Loader2, Ticket, CheckCircle2, AlertCircle, 
-  User, Mail, Phone, ArrowRight, Info, ChevronLeft , ArrowDown
+  User, Mail, Phone, ArrowDown, ChevronLeft, MapPin, MapPinned, Navigation, X
 } from 'lucide-react';
 import AlertModal from '@/components/ui/AlertModal';
+
+// --- KOMPONEN MODAL PEMILIH LOKASI ---
+function LocationPickerModal({ 
+  isOpen, onClose, onSave, title 
+}: { 
+  isOpen: boolean; onClose: () => void; onSave: (locationStr: string) => void; title: string 
+}) {
+  const [provinces, setProvinces] = useState<any[]>([]);
+  const [regencies, setRegencies] = useState<any[]>([]);
+  const [districts, setDistricts] = useState<any[]>([]);
+  const [villages, setVillages] = useState<any[]>([]);
+
+  const [selProv, setSelProv] = useState<{id: string, name: string} | null>(null);
+  const [selReg, setSelReg] = useState<{id: string, name: string} | null>(null);
+  const [selDist, setSelDist] = useState<{id: string, name: string} | null>(null);
+  const [selVill, setSelVill] = useState<{id: string, name: string} | null>(null);
+  const [detailText, setDetailText] = useState('');
+
+  const [loadingObj, setLoadingObj] = useState({ prov: false, reg: false, dist: false, vill: false });
+
+  // Ambil Data Provinsi saat modal dibuka
+  useEffect(() => {
+    if (!isOpen) return;
+    setLoadingObj(p => ({ ...p, prov: true }));
+    fetch('https://www.emsifa.com/api-wilayah-indonesia/api/provinces.json')
+      .then(res => res.json())
+      .then(data => setProvinces(data))
+      .catch(() => alert('Gagal memuat provinsi'))
+      .finally(() => setLoadingObj(p => ({ ...p, prov: false })));
+  }, [isOpen]);
+
+  // Ambil Data Kabupaten saat Provinsi dipilih
+  useEffect(() => {
+    setRegencies([]); setDistricts([]); setVillages([]);
+    setSelReg(null); setSelDist(null); setSelVill(null);
+    if (!selProv) return;
+    setLoadingObj(p => ({ ...p, reg: true }));
+    fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/regencies/${selProv.id}.json`)
+      .then(res => res.json())
+      .then(data => setRegencies(data))
+      .finally(() => setLoadingObj(p => ({ ...p, reg: false })));
+  }, [selProv]);
+
+  // Ambil Data Kecamatan saat Kabupaten dipilih
+  useEffect(() => {
+    setDistricts([]); setVillages([]);
+    setSelDist(null); setSelVill(null);
+    if (!selReg) return;
+    setLoadingObj(p => ({ ...p, dist: true }));
+    fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/districts/${selReg.id}.json`)
+      .then(res => res.json())
+      .then(data => setDistricts(data))
+      .finally(() => setLoadingObj(p => ({ ...p, dist: false })));
+  }, [selReg]);
+
+  // Ambil Data Kelurahan saat Kecamatan dipilih
+  useEffect(() => {
+    setVillages([]);
+    setSelVill(null);
+    if (!selDist) return;
+    setLoadingObj(p => ({ ...p, vill: true }));
+    fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/villages/${selDist.id}.json`)
+      .then(res => res.json())
+      .then(data => setVillages(data))
+      .finally(() => setLoadingObj(p => ({ ...p, vill: false })));
+  }, [selDist]);
+
+  const handleSave = () => {
+    if (!selProv || !selReg || !selDist || !selVill || !detailText) {
+      alert("Harap lengkapi semua tingkat wilayah dan detail lokasi!");
+      return;
+    }
+    // PARSING MENJADI 1 STRING GABUNGAN
+    const combinedString = `${detailText}, Kel. ${selVill.name}, Kec. ${selDist.name}, ${selReg.name}, ${selProv.name}`;
+    onSave(combinedString);
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black/80 z-300 flex items-center justify-center p-4 backdrop-blur-sm">
+      <div className="bg-white border-4 border-black rounded-4xl w-full max-w-lg shadow-[12px_12px_0px_0px_rgba(0,0,0,1)] flex flex-col max-h-[90vh]">
+        <div className="p-6 border-b-4 border-black flex justify-between items-center bg-yellow-400 rounded-t-3xl">
+          <h3 className="font-black uppercase italic flex items-center gap-2 text-xl"><MapPin /> {title}</h3>
+          <button onClick={onClose} className="bg-black text-white p-2 rounded-full hover:rotate-90 transition-all border-2 border-transparent"><X size={18}/></button>
+        </div>
+        
+        <div className="p-6 overflow-y-auto custom-scrollbar space-y-4 flex-1">
+          {/* Provinsi */}
+          <div className="space-y-1">
+            <label className="text-[10px] font-black uppercase text-zinc-500">Provinsi {loadingObj.prov && <Loader2 size={10} className="inline animate-spin"/>}</label>
+            <select className="w-full p-3 border-2 border-black rounded-xl font-bold text-xs outline-none bg-zinc-50 focus:bg-white" 
+              onChange={e => { const f = provinces.find(x => x.id === e.target.value); setSelProv(f || null); }} value={selProv?.id || ''}>
+              <option value="">-- Pilih Provinsi --</option>
+              {provinces.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </div>
+          {/* Kabupaten / Kota */}
+          <div className="space-y-1">
+            <label className="text-[10px] font-black uppercase text-zinc-500">Kabupaten/Kota {loadingObj.reg && <Loader2 size={10} className="inline animate-spin"/>}</label>
+            <select disabled={!selProv} className="w-full p-3 border-2 border-black rounded-xl font-bold text-xs outline-none bg-zinc-50 focus:bg-white disabled:opacity-50" 
+              onChange={e => { const f = regencies.find(x => x.id === e.target.value); setSelReg(f || null); }} value={selReg?.id || ''}>
+              <option value="">-- Pilih Kab/Kota --</option>
+              {regencies.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </select>
+          </div>
+          {/* Kecamatan */}
+          <div className="space-y-1">
+            <label className="text-[10px] font-black uppercase text-zinc-500">Kecamatan {loadingObj.dist && <Loader2 size={10} className="inline animate-spin"/>}</label>
+            <select disabled={!selReg} className="w-full p-3 border-2 border-black rounded-xl font-bold text-xs outline-none bg-zinc-50 focus:bg-white disabled:opacity-50" 
+              onChange={e => { const f = districts.find(x => x.id === e.target.value); setSelDist(f || null); }} value={selDist?.id || ''}>
+              <option value="">-- Pilih Kecamatan --</option>
+              {districts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </select>
+          </div>
+          {/* Desa / Kelurahan */}
+          <div className="space-y-1">
+            <label className="text-[10px] font-black uppercase text-zinc-500">Desa/Kelurahan {loadingObj.vill && <Loader2 size={10} className="inline animate-spin"/>}</label>
+            <select disabled={!selDist} className="w-full p-3 border-2 border-black rounded-xl font-bold text-xs outline-none bg-zinc-50 focus:bg-white disabled:opacity-50" 
+              onChange={e => { const f = villages.find(x => x.id === e.target.value); setSelVill(f || null); }} value={selVill?.id || ''}>
+              <option value="">-- Pilih Desa/Kelurahan --</option>
+              {villages.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+            </select>
+          </div>
+          {/* Detail Jalan/Landmark */}
+          <div className="space-y-1 pt-2">
+            <label className="text-[10px] font-black uppercase text-zinc-500">Detail Rumah / Kantor / Patokan</label>
+            <textarea rows={3} placeholder="Contoh: Jl. Merdeka No.10, Pagar Hitam, Depan Indomaret" 
+              className="w-full p-3 border-2 border-black rounded-xl font-bold text-xs outline-none bg-zinc-50 focus:bg-white resize-none"
+              value={detailText} onChange={e => setDetailText(e.target.value)}></textarea>
+          </div>
+        </div>
+
+        <div className="p-6 border-t-4 border-black bg-zinc-50 rounded-b-3xl">
+          <button onClick={handleSave} className="w-full bg-black text-white py-4 rounded-xl font-black uppercase italic shadow-[6px_6px_0px_0px_rgba(250,204,21,1)] hover:bg-yellow-400 hover:text-black transition-all active:translate-y-1 active:shadow-none">
+            Simpan Lokasi Ini
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+// --- AKHIR KOMPONEN MODAL ---
+
 
 export default function BookingPage({ params }: { params: { tripId: string } }) {
   const router = useRouter();
@@ -24,8 +168,12 @@ export default function BookingPage({ params }: { params: { tripId: string } }) 
   const [promoError, setPromoError] = useState<string | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
 
-  const [passengers, setPassengers] = useState<{ name: string; age: number | string; seatNumber: string }[]>([]);
+  // Ditambahkan pickupPoint dan dropoffPoint di tipe data state
+  const [passengers, setPassengers] = useState<{ name: string; age: number | string; seatNumber: string; pickupPoint?: string; dropoffPoint?: string }[]>([]);
   const [alertConfig, setAlertConfig] = useState<{isOpen: boolean, title: string, message: string, type: 'success'|'error'|'info'}>({ isOpen: false, title: '', message: '', type: 'info' });
+
+  // State Kontrol Modal Lokasi
+  const [locModal, setLocModal] = useState<{isOpen: boolean, pIndex: number, type: 'Jemput' | 'Turun'}>({ isOpen: false, pIndex: 0, type: 'Jemput' });
 
   useEffect(() => {
     const savedTrip = localStorage.getItem('selectedTrip');
@@ -45,7 +193,6 @@ export default function BookingPage({ params }: { params: { tripId: string } }) 
     });
   }, [selectedSeats]);
 
-  // ✅ FIX LOGIKA CEK PROMO: Pastikan membandingkan ID yang tepat
   const handleCheckPromo = async () => {
     if (!promoCode || !trip) return;
     setIsVerifying(true);
@@ -54,15 +201,10 @@ export default function BookingPage({ params }: { params: { tripId: string } }) 
       const publicPromos = await customerApi.getPublicPromos();
       const found = publicPromos.find((p: any) => p.code === promoCode.toUpperCase());
 
-      if (!found) {
-        throw new Error("Kode promo tidak ditemukan.");
-      }
+      if (!found) throw new Error("Kode promo tidak ditemukan.");
 
-      // Pastikan membandingkan ID PO (beberapa API mengirim poBusId, beberapa poBus.id)
       const promoPoId = found.poBus?.id || found.poBusId;
-      
       if (promoPoId !== trip.poBus.id) {
-        // Hapus kata "PO" manual agar tidak double "PO PO"
         const cleanPoName = found.poBus?.name?.replace(/^PO\s+/i, '') || 'PO Lain';
         throw new Error(`Promo ini hanya berlaku untuk armada ${cleanPoName}`);
       }
@@ -84,7 +226,6 @@ export default function BookingPage({ params }: { params: { tripId: string } }) 
 
   const formatRupiah = (price: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(price);
 
-  // KALKULASI HARGA REAL-TIME
   const baseTotal = selectedSeats.length * (trip?.basePrice || 0);
   const discountAmount = appliedPromo ? (baseTotal * appliedPromo.discountPercentage / 100) : 0;
   const finalTotal = baseTotal - discountAmount;
@@ -112,6 +253,21 @@ export default function BookingPage({ params }: { params: { tripId: string } }) 
   return (
     <div className="min-h-screen bg-zinc-50 flex flex-col font-sans text-black pb-20">
       <AlertModal {...alertConfig} onClose={() => setAlertConfig({ ...alertConfig, isOpen: false })} />
+      
+      {/* MODAL LOKASI DI-RENDER DI SINI */}
+      <LocationPickerModal 
+        isOpen={locModal.isOpen}
+        title={`Set Titik ${locModal.type}`}
+        onClose={() => setLocModal({ ...locModal, isOpen: false })}
+        onSave={(locString) => {
+           const newPassengers = [...passengers];
+           if (locModal.type === 'Jemput') newPassengers[locModal.pIndex].pickupPoint = locString;
+           else newPassengers[locModal.pIndex].dropoffPoint = locString;
+           setPassengers(newPassengers);
+           setLocModal({ ...locModal, isOpen: false });
+        }}
+      />
+
       <nav className="h-20 bg-white border-b-4 border-black px-6 md:px-10 flex justify-between items-center sticky top-0 z-50">
         <div className="flex items-center gap-4">
            <button onClick={() => router.back()} className="p-2 hover:bg-zinc-100 rounded-full border-2 border-transparent hover:border-black transition-all">
@@ -157,11 +313,11 @@ export default function BookingPage({ params }: { params: { tripId: string } }) 
                     <p className="text-xs font-black uppercase text-zinc-500 tracking-widest mb-1">Kursi Terpilih ({selectedSeats.length})</p>
                     <p className="text-5xl font-black text-yellow-400 italic tracking-tighter">
                       {selectedSeats.length > 0 && (
-              <div className="flex flex-col items-center justify-center mt-10 animate-bounce text-zinc-400">
-                <p className="text-[10px] font-black uppercase tracking-widest mb-2">Lengkapi Data di Bawah</p>
-                <ArrowDown size={32} />
-              </div>
-            )}
+                        <div className="flex flex-col items-center justify-center mt-10 animate-bounce text-zinc-400">
+                          <p className="text-[10px] font-black uppercase tracking-widest mb-2">Lengkapi Data di Bawah</p>
+                          <ArrowDown size={32} />
+                        </div>
+                      )}
                     </p>
                   </div>
                   <div className="grid grid-cols-2 gap-3 text-[10px] font-black uppercase">
@@ -204,31 +360,46 @@ export default function BookingPage({ params }: { params: { tripId: string } }) 
                         <div className="w-12 h-12 bg-yellow-400 border-4 border-black rounded-2xl flex items-center justify-center font-black text-xl shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
                           {p.seatNumber}
                         </div>
-                        <div className="flex-1">
-                          <p className="text-[10px] font-black uppercase text-zinc-400">Penumpang Kursi {p.seatNumber}</p>
-                          <input type="text" placeholder="Nama Lengkap sesuai KTP" className="w-full bg-transparent font-black text-lg outline-none placeholder:text-zinc-300" 
-                            value={p.name} onChange={e => { const n = [...passengers]; n[i].name = e.target.value; setPassengers(n); }} />
+                        <div className="flex-1 flex gap-4">
+                          <div className="flex-1">
+                            <p className="text-[10px] font-black uppercase text-zinc-400">Nama Penumpang</p>
+                            <input type="text" placeholder="Sesuai KTP" className="w-full bg-transparent font-black text-lg outline-none placeholder:text-zinc-300" 
+                              value={p.name} onChange={e => { const n = [...passengers]; n[i].name = e.target.value; setPassengers(n); }} />
+                          </div>
+                          <div className="w-20 border-l-2 border-black/10 pl-4">
+                             <p className="text-[10px] font-black uppercase text-zinc-400">Umur</p>
+                             <input type="number" placeholder="Thn" className="w-full bg-transparent font-black text-lg outline-none placeholder:text-zinc-300" 
+                              value={p.age} onChange={e => { const n = [...passengers]; n[i].age = e.target.value; setPassengers(n); }} />
+                          </div>
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        {/* Umur */}
-                        <div className="space-y-1">
-                            <label className="text-[9px] font-black uppercase text-zinc-500 ml-1">Umur</label>
-                            <input type="number" placeholder="Thn" className="w-full p-3 border-2 border-black rounded-xl font-bold outline-none text-xs focus:bg-white" 
-                              value={p.age} onChange={e => { const n = [...passengers]; n[i].age = e.target.value; setPassengers(n); }} />
+                      {/* ✅ TOMBOL LOKASI JEMPUT & TURUN ✅ */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                           <label className="text-[9px] font-black uppercase text-zinc-500 flex items-center gap-1"><MapPinned size={12}/> Titik Jemput (Opsional)</label>
+                           {p.pickupPoint ? (
+                             <div className="flex justify-between items-center bg-blue-50 border-2 border-blue-300 p-3 rounded-xl group cursor-pointer" onClick={() => setLocModal({isOpen: true, pIndex: i, type: 'Jemput'})}>
+                               <p className="text-xs font-bold text-blue-800 line-clamp-2 leading-tight">{p.pickupPoint}</p>
+                             </div>
+                           ) : (
+                             <button onClick={() => setLocModal({isOpen: true, pIndex: i, type: 'Jemput'})} className="w-full p-3 border-2 border-dashed border-zinc-300 rounded-xl text-xs font-bold text-zinc-400 hover:border-black hover:text-black transition-colors text-left flex justify-between items-center">
+                               Pilih Lokasi Jemput Spesifik... <ChevronLeft size={14} className="rotate-180"/>
+                             </button>
+                           )}
                         </div>
                         
-                        <div className="space-y-1">
-                            <label className="text-[9px] font-black uppercase text-zinc-500 ml-1">Titik Jemput (Opsional)</label>
-                            <input type="text" placeholder="Misal: Indomaret Simpang 3" className="w-full p-3 border-2 border-black rounded-xl font-bold text-xs outline-none focus:bg-white" 
-                              onChange={e => { const n = [...passengers]; (n[i] as any).pickupPoint = e.target.value; setPassengers(n); }} />
-                        </div>
-
-                        <div className="space-y-1">
-                            <label className="text-[9px] font-black uppercase text-zinc-500 ml-1">Titik Turun (Opsional)</label>
-                            <input type="text" placeholder="Misal: Depan Gerbang Kampus" className="w-full p-3 border-2 border-black rounded-xl font-bold text-xs outline-none focus:bg-white" 
-                              onChange={e => { const n = [...passengers]; (n[i] as any).dropoffPoint = e.target.value; setPassengers(n); }} />
+                        <div className="space-y-2">
+                           <label className="text-[9px] font-black uppercase text-zinc-500 flex items-center gap-1"><Navigation size={12}/> Titik Turun (Opsional)</label>
+                           {p.dropoffPoint ? (
+                             <div className="flex justify-between items-center bg-red-50 border-2 border-red-300 p-3 rounded-xl group cursor-pointer" onClick={() => setLocModal({isOpen: true, pIndex: i, type: 'Turun'})}>
+                               <p className="text-xs font-bold text-red-800 line-clamp-2 leading-tight">{p.dropoffPoint}</p>
+                             </div>
+                           ) : (
+                             <button onClick={() => setLocModal({isOpen: true, pIndex: i, type: 'Turun'})} className="w-full p-3 border-2 border-dashed border-zinc-300 rounded-xl text-xs font-bold text-zinc-400 hover:border-black hover:text-black transition-colors text-left flex justify-between items-center">
+                               Pilih Lokasi Turun Spesifik... <ChevronLeft size={14} className="rotate-180"/>
+                             </button>
+                           )}
                         </div>
                       </div>
                     </div>
@@ -257,39 +428,24 @@ export default function BookingPage({ params }: { params: { tripId: string } }) 
                   <span className="text-black">{formatRupiah(baseTotal)}</span>
                 </div>
 
-                {/* ✅ INPUT PROMO ✅ */}
-                {/* ✅ INPUT PROMO DENGAN PERBAIKAN UI ✅ */}
                 <div className="p-4 bg-zinc-100 border-2 border-black rounded-2xl space-y-3">
                   <label className="text-[10px] font-black uppercase text-zinc-500 tracking-widest ml-1 block">
                     Promo {trip.poBus.name.split(' ')[1] || trip.poBus.name}
                   </label>
                   
                   <div className="flex items-stretch gap-2"> 
-                    {/* Input: min-w-0 penting agar input tidak memaksa lebar kontainer */}
-                    <input 
-                      type="text" 
-                      value={promoCode} 
-                      onChange={e => { 
-                        setPromoCode(e.target.value.toUpperCase()); 
-                        setAppliedPromo(null); 
-                        setPromoError(null); 
-                      }}
+                    <input type="text" value={promoCode} 
+                      onChange={e => { setPromoCode(e.target.value.toUpperCase()); setAppliedPromo(null); setPromoError(null); }}
                       className="flex-1 min-w-0 p-2.5 border-2 border-black rounded-xl font-black text-sm uppercase outline-none focus:bg-white transition-colors"
                       placeholder="KODE"
                     />
-                    
-                    {/* Button: shrink-0 agar tombol tidak gepeng, border-2 agar tinggi sama dengan input */}
-                    <button 
-                      type="button" 
-                      onClick={handleCheckPromo} 
-                      disabled={isVerifying || !promoCode}
+                    <button type="button" onClick={handleCheckPromo} disabled={isVerifying || !promoCode}
                       className="shrink-0 bg-black text-white px-4 border-2 border-black rounded-xl font-black text-[10px] uppercase hover:bg-yellow-400 hover:text-black transition-all shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] active:translate-y-0.5 active:shadow-none disabled:opacity-30"
                     >
                       {isVerifying ? <Loader2 className="animate-spin" size={14}/> : 'CEK'}
                     </button>
                   </div>
 
-                  {/* Feedback Status */}
                   {appliedPromo && (
                     <div className="flex items-center gap-1.5 text-green-600 animate-in fade-in slide-in-from-left-2">
                       <CheckCircle2 size={14}/>

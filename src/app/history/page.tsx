@@ -8,7 +8,7 @@ import {
   Loader2, Download, Bus, MapPin, CalendarClock, 
   Ban, Star, X, Eye, AlertCircle, CheckCircle2, 
   Home, User, MessageSquare, Ticket, ArrowLeft, LogOut, Menu,
-  Users, Info, MonitorPlay, Wifi, Coffee, Wind
+  Users, Info, MonitorPlay, Wifi, Coffee, Wind, MapPinned, Navigation
 } from 'lucide-react';
 import QRCode from 'react-qr-code';
 import AlertModal from '@/components/ui/AlertModal';
@@ -297,11 +297,9 @@ export default function OrderHistoryPage() {
                         <div className="flex-1 p-8 border-r-4 border-black flex flex-col justify-between">
                           <div>
                             <div className="flex justify-between items-center mb-6 border-b-4 border-black pb-4">
-                              {/* PERBAIKAN: Penambahan text-black eksplisit */}
                               <h1 className="text-3xl font-black italic uppercase text-black">LaloBus <span className="text-xl text-zinc-500 font-bold not-italic ml-2">Boarding Pass</span></h1>
                               <div className="text-right">
                                 <p className="text-sm font-black text-zinc-600 uppercase">Kode Booking</p>
-                                {/* PERBAIKAN: Penambahan text-black eksplisit */}
                                 <p className="text-2xl font-black bg-zinc-100 text-black px-3 py-1 rounded border-2 border-black inline-block mt-1">#{booking.bookingCode}</p>
                               </div>
                             </div>
@@ -311,7 +309,6 @@ export default function OrderHistoryPage() {
                                 {poLogo ? <img src={poLogo} alt="Logo" className="w-full h-full object-cover" /> : <Bus size={32} className="m-auto mt-4 text-black"/>}
                               </div>
                               <div>
-                                {/* PERBAIKAN: Penambahan text-black eksplisit */}
                                 <h2 className="text-2xl font-black uppercase italic text-black">{poName}</h2>
                                 <p className="text-sm font-bold text-zinc-800">{booking.trip?.bus?.busType?.name || 'Bus'}</p>
                               </div>
@@ -336,15 +333,35 @@ export default function OrderHistoryPage() {
                               <p className="text-sm font-black text-black uppercase mb-3 border-b-2 border-black pb-1">Daftar Penumpang ({tickets.length})</p>
                               <div className="grid grid-cols-2 gap-3">
                                 {tickets.map((t: any, idx: number) => (
-                                  <div key={idx} className="flex justify-between items-center bg-zinc-100 px-4 py-2 rounded-lg border-2 border-black text-black">
-                                    <div>
-                                      <p className="font-bold text-black text-sm">{t.passengerName}</p>
-                                      <p className="font-medium text-zinc-700 text-xs">{t.passengerAge} Tahun</p>
+                                  <div key={idx} className="flex flex-col bg-zinc-100 px-4 py-3 rounded-lg border-2 border-black text-black">
+                                    <div className="flex justify-between items-start">
+                                      <div>
+                                        <p className="font-bold text-black text-sm">{t.passengerName}</p>
+                                        <p className="font-medium text-zinc-700 text-xs">{t.passengerAge} Tahun</p>
+                                      </div>
+                                      <div className="text-right">
+                                        <p className="font-black text-zinc-600 text-[10px] uppercase">Kursi</p>
+                                        <p className="font-black text-blue-700 text-lg leading-none">{t.seatNumber}</p>
+                                      </div>
                                     </div>
-                                    <div className="text-right">
-                                      <p className="font-black text-zinc-600 text-[10px] uppercase">Kursi</p>
-                                      <p className="font-black text-blue-700 text-lg">{t.seatNumber}</p>
-                                    </div>
+                                    
+                                    {/* ✅ TAMPILAN NOTE UNTUK PDF CETAK ✅ */}
+                                    {(t.pickupPoint || t.dropoffPoint) && (
+                                      <div className="border-t-2 border-dashed border-zinc-300 pt-2 mt-2 grid grid-cols-1 gap-1.5">
+                                        {t.pickupPoint && (
+                                          <div>
+                                            <p className="text-[8px] font-black text-blue-600 uppercase leading-none mb-0.5">Jemput:</p>
+                                            <p className="text-[10px] font-bold text-black leading-tight line-clamp-2">{t.pickupPoint}</p>
+                                          </div>
+                                        )}
+                                        {t.dropoffPoint && (
+                                          <div>
+                                            <p className="text-[8px] font-black text-red-600 uppercase leading-none mb-0.5">Turun:</p>
+                                            <p className="text-[10px] font-bold text-black leading-tight line-clamp-2">{t.dropoffPoint}</p>
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
                                   </div>
                                 ))}
                               </div>
@@ -378,7 +395,7 @@ export default function OrderHistoryPage() {
                           </div>
 
                           <div className="flex gap-4 items-center bg-zinc-50 p-3 md:p-4 rounded-2xl border-2 border-dashed border-zinc-300">
-                            <div className="w-12 h-12 md:w-16 md:h-16 bg-white border-2 border-black rounded-full flex items-center justify-center overflow-hidden shrink-0">
+                            <div className="w-12 h-12 md:w-16 h-16 bg-white border-2 border-black rounded-full flex items-center justify-center overflow-hidden shrink-0">
                               {poLogo ? <img src={poLogo} alt="Logo" className="w-full h-full object-cover" /> : <Bus size={24}/>}
                             </div>
                             <div className="overflow-hidden">
@@ -436,7 +453,7 @@ export default function OrderHistoryPage() {
 
                           {booking.status === 'PENDING' && booking.paymentDetails?.redirect_url && (
                              <a href={booking.paymentDetails.redirect_url} className="w-full bg-black text-white py-3 rounded-xl font-black uppercase text-center text-xs hover:bg-yellow-400 hover:text-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] block">
-                                Bayar Sekarang
+                               Bayar Sekarang
                              </a>
                           )}
                         </div>
@@ -516,25 +533,47 @@ export default function OrderHistoryPage() {
                 </div>
               </div>
 
-              {/* Daftar Penumpang Lengkap */}
+              {/* Daftar Penumpang Lengkap (DENGAN NOTE UI) */}
               <div>
                 <h4 className="font-black text-sm uppercase text-black border-l-4 border-blue-400 pl-3 mb-4">Daftar Penumpang ({detailModal.tickets.length})</h4>
-                <div className="space-y-3">
+                <div className="space-y-4">
                   {detailModal.tickets.map((t: any, idx: number) => (
-                    <div key={idx} className="flex justify-between items-center bg-white border-2 border-black p-4 rounded-xl shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
-                      <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 bg-blue-100 border-2 border-blue-500 text-blue-700 rounded-full flex items-center justify-center font-black">
-                          {idx + 1}
+                    <div key={idx} className="flex flex-col bg-white border-2 border-black p-4 md:p-5 rounded-xl shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] gap-4">
+                      
+                      {/* Baris Atas: Profil & Kursi */}
+                      <div className="flex justify-between items-center">
+                        <div className="flex items-center gap-4">
+                          <div className="w-10 h-10 bg-blue-100 border-2 border-blue-500 text-blue-700 rounded-full flex items-center justify-center font-black shrink-0">
+                            {idx + 1}
+                          </div>
+                          <div>
+                            <p className="font-black text-sm text-black">{t.passengerName}</p>
+                            <p className="font-bold text-xs text-zinc-500">{t.passengerAge} Tahun</p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="font-black text-sm text-black">{t.passengerName}</p>
-                          <p className="font-bold text-xs text-zinc-500">{t.passengerAge} Tahun</p>
+                        <div className="text-right">
+                          <p className="text-[10px] font-black uppercase text-zinc-500 mb-0.5">Kursi</p>
+                          <p className="font-black text-xl text-blue-700 leading-none">{t.seatNumber}</p>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <p className="text-[10px] font-black uppercase text-zinc-500 mb-0.5">Kursi</p>
-                        <p className="font-black text-xl text-blue-700 leading-none">{t.seatNumber}</p>
-                      </div>
+
+                      {/* ✅ BARIS BAWAH: NOTES TITIK JEMPUT/TURUN ✅ */}
+                      {(t.pickupPoint || t.dropoffPoint) && (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 border-t-2 border-dashed border-zinc-200 pt-3 mt-1">
+                          {t.pickupPoint && (
+                            <div className="bg-blue-50 p-3 rounded-lg border-2 border-blue-200">
+                              <p className="text-[8px] font-black text-blue-500 uppercase flex items-center gap-1 mb-1.5"><MapPinned size={10}/> Titik Jemput</p>
+                              <p className="text-[10px] font-bold text-blue-800 leading-tight">{t.pickupPoint}</p>
+                            </div>
+                          )}
+                          {t.dropoffPoint && (
+                            <div className="bg-red-50 p-3 rounded-lg border-2 border-red-200">
+                              <p className="text-[8px] font-black text-red-500 uppercase flex items-center gap-1 mb-1.5"><Navigation size={10}/> Titik Turun</p>
+                              <p className="text-[10px] font-bold text-red-800 leading-tight">{t.dropoffPoint}</p>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
