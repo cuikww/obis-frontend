@@ -1,53 +1,33 @@
 import React from 'react';
+import Logo from '@/components/brand/Logo';
 
-export const AuthLayout = ({ children, title, subtitle }: any) => {
+type Props = { children: React.ReactNode; title: string; subtitle?: string; hint?: string };
+
+export const AuthLayout = ({ children, title, subtitle, hint = 'Lengkapi data untuk melanjutkan perjalananmu.' }: Props) => {
   return (
-    <div className="flex min-h-screen bg-white font-sans overflow-x-hidden text-black">
-      {/* Sisi Visual (Kuning Ikonik LaloBus) */}
-      <div className="hidden lg:flex lg:w-1/2 bg-yellow-400 flex-col justify-center p-20 border-r-4 border-black relative">
-        <h1 className="text-7xl font-black italic mb-4 tracking-tighter uppercase leading-none">
-          Lalo<span className="text-white drop-shadow-[4px_4px_0px_rgba(0,0,0,1)]">Bus</span>
-        </h1>
-        
-        <p className="text-2xl font-black leading-tight mb-12 max-w-md uppercase italic tracking-tight">
-          {subtitle}
-        </p>
-
-        {/* Container Ilustrasi Bus */}
-        <div className="w-full bg-white aspect-video rounded-2xl border-4 border-black flex items-center justify-center shadow-[12px_12px_0px_0px_rgba(0,0,0,1)] overflow-hidden p-8 relative">
-           {/* Mengakses file dari folder public */}
-           <img 
-            src="/bus-side-view.svg" 
-            alt="LaloBus Illustration" 
-            className="w-full h-full object-contain"
-           />
-           
-           {/* Aksen Aspal/Garis Bawah agar bus tidak terlihat melayang */}
-           <div className="absolute bottom-6 left-1/2 -translate-x-1/2 w-3/4 h-1 bg-black/10 rounded-full"></div>
-        </div>
-        
-        {/* Dekorasi NTB */}
-        <div className="absolute bottom-10 left-20 opacity-20 font-black text-8xl pointer-events-none select-none uppercase italic">
-          NTB
-        </div>
-      </div>
-
-      {/* Sisi Form */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center p-8 lg:p-24 bg-white">
-        <div className="w-full max-w-md">
-          <div className="mb-10 text-center lg:text-left">
-            <h2 className="text-4xl font-black text-black mb-3 uppercase tracking-tighter italic border-l-8 border-yellow-400 pl-4">
-              {title}
-            </h2>
-            <p className="text-gray-500 font-bold ml-6">
-              Lengkapi data untuk perjalananmu.
-            </p>
+    <div className="flex min-h-screen overflow-x-hidden bg-[#fffdf5] text-ink">
+      <aside className="relative hidden w-1/2 flex-col justify-between overflow-hidden border-r-2 border-ink bg-brand-400 p-12 lg:flex xl:p-16">
+        <Logo tone="on-brand" />
+        <div>
+          <p className="max-w-md font-display text-4xl leading-tight font-extrabold xl:text-5xl">
+            {subtitle ?? 'Lombok ke Bali, tanpa antre di loket.'}
+          </p>
+          <div className="card mt-10 overflow-hidden !bg-white p-6">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/bus-side-view.svg" alt="" className="h-full w-full object-contain" />
           </div>
-          
-          {/* Form Children */}
+        </div>
+        <p className="text-sm font-bold text-ink/70">Tiket bus antarkota Lombok · Bali · Jawa Timur</p>
+      </aside>
+
+      <main id="konten" className="flex w-full items-center justify-center p-6 sm:p-10 lg:w-1/2 lg:p-16">
+        <div className="w-full max-w-md">
+          <Logo className="mb-8 lg:hidden" />
+          <h1 className="mb-2 border-l-8 border-brand-400 pl-4 font-display text-3xl font-extrabold sm:text-4xl">{title}</h1>
+          <p className="mb-8 pl-6 text-sm font-semibold text-zinc-600">{hint}</p>
           {children}
         </div>
-      </div>
+      </main>
     </div>
   );
 };

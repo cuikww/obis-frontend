@@ -44,6 +44,14 @@ export const customerApi = {
     const { data } = await api.post(`/bookings/refund-request/${bookingCode}`, { reason });
     return data;
   },
+  getPopularRoutes: async (limit = 6) => {
+    const { data } = await api.get('/trips/popular-routes', { params: { limit } });
+    return data as { originCity: string; destinationCity: string; minPrice: number; tripCount: number; durationHours: number }[];
+  },
+  getAllReviews: async () => {
+    const { data } = await api.get('/reviews');
+    return data;
+  },
   getPublicPromos: async () => {
     const { data } = await api.get('/promos/public');
     return data;

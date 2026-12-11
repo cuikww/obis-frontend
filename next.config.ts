@@ -1,9 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   reactCompiler: true,
-  output: 'standalone',
+  output: "standalone",
+  poweredByHeader: false,
+  // Tanpa optimizer gambar: hemat RAM di VM bersama dan aman lintas arsitektur (arm64)
+  images: { unoptimized: true },
 };
 
 export default nextConfig;

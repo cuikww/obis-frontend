@@ -1,17 +1,10 @@
+# Hanya untuk mencoba image produksi secara lokal. Deploy sebenarnya memakai
+# deploy/docker-compose.prod.yml di repo backend (apps-vm).
 services:
-  obis-frontend:
+  lalobus-web:
     build:
       context: .
       args:
-        NEXT_PUBLIC_API_URL: https://lalobus.online/api
-    container_name: obis-frontend-app
-    restart: always
+        NEXT_PUBLIC_API_URL: http://localhost:8080/api
     ports:
-      - "3000:3000"
-    networks:
-      - obis-shared
-
-networks:
-  obis-shared:
-    external: true
-    name: obis-network
+      - "3000:80"

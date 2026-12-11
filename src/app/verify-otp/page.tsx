@@ -5,6 +5,7 @@ import { AuthLayout } from "@/features/auth/components/AuthLayout";
 import { authApi } from "@/features/auth/services/authApi";
 import Link from "next/link";
 import { Loader2, KeyRound } from "lucide-react";
+import { notify } from '@/lib/notify';
 
 // Komponen internal yang menggunakan useSearchParams dibungkus Suspense (Best Practice Next.js 13+)
 function VerifyOtpContent() {
@@ -28,7 +29,7 @@ function VerifyOtpContent() {
 
     try {
       await authApi.verifyOtp(emailQuery, otp);
-      alert("Verifikasi Berhasil! Silakan masuk ke akun Anda.");
+      notify("Verifikasi Berhasil! Silakan masuk ke akun Anda.", 'success');
       router.push("/login");
     } catch (err: any) {
       setErrorMessage(err.response?.data?.message || "Kode OTP salah atau sudah kedaluwarsa.");

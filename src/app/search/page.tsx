@@ -6,9 +6,12 @@ import { TripResponse } from '@/features/customer/types';
 import Link from 'next/link';
 import { 
   X, Bus as BusIcon, ChevronRight, Loader2, Star, ChevronLeft, 
-  Filter, MapPin, MessageSquare, MapPinned, Navigation, Building, CalendarClock 
+  Filter, MapPin, MessageSquare, MapPinned, Navigation, Building, ArrowRight, Clock, SearchX, SlidersHorizontal 
 } from 'lucide-react';
 import AlertModal from '@/components/ui/AlertModal';
+import SiteHeader from '@/components/layout/SiteHeader';
+import PoAvatar from '@/components/ui/PoAvatar';
+import { formatRupiah, formatTimeWita, hourWita, formatDateWita, durationBetween, shortCity } from '@/lib/format';
 
 function SearchResultsContent() {
   const searchParams = useSearchParams();
@@ -17,6 +20,8 @@ function SearchResultsContent() {
   const [loading, setLoading] = useState(true);
   const [timeFilters, setTimeFilters] = useState<string[]>([]);
   const [showMobileFilter, setShowMobileFilter] = useState(false);
+  const [typeFilters, setTypeFilters] = useState<string[]>([]);
+  const [sort, setSort] = useState<'time' | 'price' | 'rating'>('time');
   
   const [selectedTripDetail, setSelectedTripDetail] = useState<TripResponse | null>(null);
   const [terminalInfo, setTerminalInfo] = useState<any | null>(null);
@@ -46,38 +51,41 @@ function SearchResultsContent() {
   }, [originCity, destinationCity, date, router]);
 
   useEffect(() => {
-    const fetchPoStats = async () => {
-      const uniquePoIds = Array.from(new Set(trips.map(t => t.poBus.id)));
-      uniquePoIds.forEach(async (poId) => {
-        try {
-          const reviews = await customerApi.getReviews(poId);
-          if (reviews && reviews.length > 0) {
-            const totalRating = reviews.reduce((sum: number, r: any) => sum + r.rating, 0);
-            const avg = (totalRating / reviews.length).toFixed(1);
-            setPoStats(prev => ({ ...prev, [poId]: { avg, count: reviews.length } }));
-          }
-        } catch (error) { console.error(error); }
-      });
-    };
-    if (trips.length > 0) fetchPoStats();
+    if (trips.length === 0) return;
+    customerApi.getAllReviews().then((reviews: any[]) => {
+      const acc: Record<string, { sum: number; count: number }> = {};
+      reviews.forEach((r) => { const k = r.poBus?.id; if (!k) return; acc[k] = acc[k] || { sum: 0, count: 0 }; acc[k].sum += r.rating; acc[k].count += 1; });
+      const out: Record<string, { avg: string; count: number }> = {};
+      Object.entries(acc).forEach(([k, v]) => { out[k] = { avg: (v.sum / v.count).toFixed(1), count: v.count }; });
+      setPoStats(out);
+    }).catch(() => {});
   }, [trips]);
 
+  const busTypes = useMemo(() => Array.from(new Set(trips.map((t) => t.bus.busType.name))), [trips]);
+
   const filteredTrips = useMemo(() => {
-    return trips.filter(trip => {
+    const list = trips.filter((trip) => {
       const availableSeats = trip.bus.capacity - (trip.bookedSeats?.length || 0);
       if (availableSeats < pax) return false;
       if (timeFilters.length > 0) {
-        const hour = new Date(trip.departureTime).getHours();
-        let category = hour < 12 ? 'Pagi' : hour < 18 ? 'Siang' : 'Malam';
+        const h = hourWita(trip.departureTime);
+        const category = h < 12 ? 'Pagi' : h < 18 ? 'Siang' : 'Malam';
         if (!timeFilters.includes(category)) return false;
       }
+      if (typeFilters.length > 0 && !typeFilters.includes(trip.bus.busType.name)) return false;
       return true;
     });
-  }, [trips, timeFilters, pax]);
+    return [...list].sort((a, b) => {
+      if (sort === 'price') return Number(a.basePrice) - Number(b.basePrice);
+      if (sort === 'rating') return Number(poStats[b.poBus.id]?.avg || 0) - Number(poStats[a.poBus.id]?.avg || 0);
+      return new Date(a.departureTime).getTime() - new Date(b.departureTime).getTime();
+    });
+  }, [trips, timeFilters, typeFilters, sort, pax, poStats]);
 
-  const formatTime = (iso: string) => new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-  const formatRupiah = (price: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(price);
-  const formatDateFull = (iso: string) => new Date(iso).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const formatTime = formatTimeWita;
+  const formatDateFull = formatDateWita;
+  const seatsLeft = (t: TripResponse) => t.bus.capacity - (t.bookedSeats?.length || 0);
+  const toggle = (list: string[], set: (v: string[]) => void, v: string) => set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
   const handleOpenReviews = async (e: React.MouseEvent, poBusId: string, poName: string) => {
     e.stopPropagation(); 
@@ -97,7 +105,7 @@ function SearchResultsContent() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-50 flex flex-col font-sans text-black overflow-x-hidden">
+    <div className="flex min-h-screen flex-col overflow-x-hidden bg-[#fffdf5] text-ink">
       <AlertModal {...alertConfig} onClose={() => setAlertConfig({ ...alertConfig, isOpen: false })} />
 
       {/* --- MODAL DETAIL TERMINAL BARU --- */}
@@ -234,137 +242,159 @@ function SearchResultsContent() {
         </div>
       )}
 
-      {/* NAVBAR */}
-      <nav className="min-h-20 bg-white border-b-4 border-black px-4 md:px-10 py-3 flex flex-col md:flex-row justify-between items-center sticky top-0 z-50 gap-2">
-        <div className="flex items-center justify-between w-full md:w-auto">
-          <button onClick={() => router.back()} className="p-2 hover:bg-zinc-100 rounded-full border-2 border-black"><ChevronLeft size={20}/></button>
-          <h1 className="text-xl font-black uppercase italic md:ml-4 tracking-tighter">LaloBus</h1>
-          <div className="w-10 md:hidden"></div>
-        </div>
-        <div className="flex items-center justify-between gap-3 w-full md:w-auto md:flex-1">
-          <div className="flex-1 md:text-right overflow-hidden px-2">
-            <p className="font-black text-[10px] md:text-sm uppercase leading-tight truncate">
-              {originCity} <span className="text-yellow-500">→</span> {destinationCity}
-            </p>
-            <p className="text-zinc-500 text-[8px] md:text-[10px] font-black uppercase italic">{date} • {pax} Pax</p>
-          </div>
-          <Link href="/" className="px-3 py-1.5 md:px-6 md:py-2.5 bg-white border-2 border-black rounded-lg font-black text-[10px] uppercase shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:translate-y-0.5 shrink-0">Ubah</Link>
-        </div>
-      </nav>
+      <SiteHeader />
 
-      <div className="flex flex-1 relative">
-        <aside className="w-64 bg-white border-r-4 border-black p-6 hidden md:flex flex-col gap-6">
-          <h3 className="font-black uppercase italic text-sm">Filter Waktu</h3>
-          <div className="space-y-3">
-            {['Pagi', 'Siang', 'Malam'].map(cat => (
-              <label key={cat} className="flex items-center gap-3 cursor-pointer group">
-                <input type="checkbox" checked={timeFilters.includes(cat)} onChange={() => setTimeFilters(prev => prev.includes(cat) ? prev.filter(c => c !== cat) : [...prev, cat])} className="w-5 h-5 border-2 border-black rounded-md accent-black" />
-                <span className="text-xs font-black uppercase group-hover:text-yellow-600 transition-colors">{cat}</span>
-              </label>
-            ))}
+      {/* Ringkasan pencarian */}
+      <div className="border-b-2 border-ink bg-brand-400">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 md:px-6">
+          <div className="flex items-center gap-3">
+            <button onClick={() => router.back()} aria-label="Kembali" className="btn-light btn-sm h-10 w-10 !p-0"><ChevronLeft size={18} /></button>
+            <div>
+              <p className="flex flex-wrap items-center gap-2 font-display text-lg font-extrabold md:text-2xl">
+                {shortCity(originCity)} <ArrowRight size={18} /> {shortCity(destinationCity)}
+              </p>
+              <p className="text-xs font-bold text-ink/70 md:text-sm">{date && formatDateFull(`${date}T12:00:00+08:00`)} · {pax} penumpang</p>
+            </div>
+          </div>
+          <Link href="/#cari" className="btn-light btn-sm">Ubah pencarian</Link>
+        </div>
+      </div>
+
+      <div className="mx-auto flex w-full max-w-6xl flex-1 gap-8 px-4 py-8 md:px-6">
+        <aside className="hidden w-60 shrink-0 md:block" aria-label="Filter">
+          <div className="card sticky top-24 space-y-6 p-5">
+            <FilterGroup title="Waktu berangkat" options={['Pagi', 'Siang', 'Malam']} hints={{ Pagi: '< 12.00', Siang: '12.00 - 18.00', Malam: '≥ 18.00' }} value={timeFilters} onToggle={(v) => toggle(timeFilters, setTimeFilters, v)} />
+            {busTypes.length > 1 && <FilterGroup title="Kelas bus" options={busTypes} value={typeFilters} onToggle={(v) => toggle(typeFilters, setTypeFilters, v)} />}
+            {(timeFilters.length > 0 || typeFilters.length > 0) && (
+              <button onClick={() => { setTimeFilters([]); setTypeFilters([]); }} className="text-xs font-bold underline underline-offset-2">Reset filter</button>
+            )}
           </div>
         </aside>
 
-        <main className="flex-1 p-4 md:p-8 overflow-y-auto bg-zinc-50">
-          <div className="flex justify-between items-center mb-6">
-            <h2 className="text-lg md:text-xl font-black italic uppercase border-l-8 border-yellow-400 pl-4">Ditemukan {filteredTrips.length} Perjalanan</h2>
-            <button onClick={() => setShowMobileFilter(true)} className="md:hidden flex items-center gap-2 bg-black text-white px-4 py-2 rounded-xl font-black text-[10px] uppercase shadow-[4px_4px_0px_0px_rgba(250,204,21,1)]"><Filter size={14}/> Filter</button>
+        <main id="konten" className="min-w-0 flex-1">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <h1 className="font-display text-xl font-extrabold md:text-2xl">
+              {loading ? 'Mencari perjalanan...' : `${filteredTrips.length} perjalanan tersedia`}
+            </h1>
+            <div className="flex items-center gap-2">
+              <button onClick={() => setShowMobileFilter(true)} className="btn-light btn-sm md:hidden"><SlidersHorizontal size={14} /> Filter</button>
+              <label className="sr-only" htmlFor="urut">Urutkan</label>
+              <select id="urut" value={sort} onChange={(e) => setSort(e.target.value as any)} className="field !w-auto !py-2 text-xs">
+                <option value="time">Berangkat paling awal</option>
+                <option value="price">Harga termurah</option>
+                <option value="rating">Rating tertinggi</option>
+              </select>
+            </div>
           </div>
 
-          <div className="space-y-6 max-w-5xl mx-auto pb-10">
-            {loading ? (
-              <div className="p-20 text-center"><Loader2 className="animate-spin mx-auto mb-4 text-yellow-400" size={40} /></div>
-            ) : filteredTrips.map(trip => {
-              const poRating = poStats[trip.poBus.id]?.avg || 'Baru';
-              const poReviewCount = poStats[trip.poBus.id]?.count || 0;
+          <div className="space-y-5 pb-10">
+            {loading && Array.from({ length: 3 }).map((_, i) => <div key={i} className="skeleton h-44 rounded-2xl" />)}
+
+            {!loading && filteredTrips.length === 0 && (
+              <div className="card flex flex-col items-center px-6 py-12 text-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/empty-search.svg" alt="" className="mb-4 w-64" />
+                <h2 className="font-display text-xl font-extrabold">Belum ada jadwal yang cocok</h2>
+                <p className="mt-2 max-w-md text-sm font-medium text-ink/70">
+                  {trips.length > 0 ? 'Coba longgarkan filter atau kurangi jumlah penumpang.' : 'Tidak ada bus di tanggal ini. Coba tanggal lain atau rute berbeda.'}
+                </p>
+                <Link href="/#cari" className="btn-primary mt-6">Cari tanggal lain</Link>
+              </div>
+            )}
+
+            {!loading && filteredTrips.map((trip) => {
+              const stat = poStats[trip.poBus.id];
+              const left = seatsLeft(trip);
               return (
-                <div key={trip.id} onClick={() => setSelectedTripDetail(trip)} 
-                  className="bg-white border-4 border-black border-l-10 md:border-l-16 rounded-3xl p-4 md:p-8 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-5 hover:bg-yellow-50 transition-all cursor-pointer shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] active:scale-[0.98]"
+                <article
+                  key={trip.id}
+                  onClick={() => setSelectedTripDetail(trip)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') setSelectedTripDetail(trip); }}
+                  tabIndex={0}
+                  role="button"
+                  aria-label={`${trip.poBus.name}, berangkat ${formatTime(trip.departureTime)}`}
+                  className="card group cursor-pointer p-5 transition hover:-translate-y-0.5 hover:shadow-brut-lg md:p-6"
                 >
-                  <div className="flex gap-3 md:gap-4 items-center w-full lg:w-auto overflow-hidden">
-                    <div className="w-12 h-12 md:w-20 md:h-20 bg-white border-2 md:border-4 border-black rounded-full flex items-center justify-center overflow-hidden shrink-0">
-                      {trip.poBus.logoUrl ? <img src={trip.poBus.logoUrl} className="w-full h-full object-cover" alt="Logo" /> : <span className="font-black text-xl">P</span>}
-                    </div>
-                    <div className="overflow-hidden">
-                      <h3 className="text-base md:text-2xl font-black uppercase italic leading-tight truncate">{trip.poBus.name}</h3>
-                      <div className="flex items-center gap-2 mt-1">
-                         <div className="bg-yellow-400 border-2 border-black px-2 py-0.5 rounded-md text-[8px] md:text-[10px] font-black flex items-center gap-1"><Star size={10} fill="black"/>{poRating}</div>
-                         <button onClick={(e) => handleOpenReviews(e, trip.poBus.id, trip.poBus.name)} className="text-[8px] md:text-[10px] font-bold text-zinc-400 uppercase hover:underline">({poReviewCount} Ulasan)</button>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <PoAvatar name={trip.poBus.name} src={trip.poBus.logoUrl} size={48} />
+                      <div className="min-w-0">
+                        <h3 className="truncate font-display text-lg font-extrabold">{trip.poBus.name}</h3>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold">
+                          <span className="chip !px-2 !py-0.5 bg-brand-400">{trip.bus.busType.name}</span>
+                          <button onClick={(e) => handleOpenReviews(e, trip.poBus.id, trip.poBus.name)} className="inline-flex items-center gap-1 hover:underline">
+                            <Star size={13} className="fill-brand-400" /> {stat ? stat.avg : 'Baru'} {stat && <span className="font-medium text-zinc-500">({stat.count} ulasan)</span>}
+                          </button>
+                        </div>
                       </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-display text-2xl font-extrabold md:text-3xl">{formatRupiah(trip.basePrice)}</p>
+                      <p className="text-[11px] font-bold tracking-widest text-zinc-500 uppercase">per kursi</p>
                     </div>
                   </div>
 
-                  {/* KOTAK INFORMASI KEBERANGKATAN DAN KEDATANGAN YANG DI RAPIKAN */}
-                  <div className="flex items-stretch w-full lg:w-auto bg-zinc-950 text-white rounded-3xl border-2 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,0.3)] overflow-hidden h-full">
-                    
-                    {/* Keberangkatan */}
-                    <div className="flex-1 p-3 md:p-4 text-center border-r-2 border-white/10 flex flex-col justify-center min-w-15">
-                      <p className="text-lg md:text-2xl font-black italic tracking-tighter leading-none mb-1">{formatTime(trip.departureTime)}</p>
-                      <p className="text-[9px] md:text-[10px] font-black uppercase text-yellow-400 leading-none mb-2">{trip.originTerminal.cityName}</p>
-                      <div className="min-h-[2.5rem] flex items-center justify-center">
-                        <button 
-                          onClick={(e) => handleOpenTerminalDetail(e, trip.originTerminal)}
-                          className="text-[7px] md:text-[8px] font-bold text-zinc-300 uppercase hover:text-white flex items-center justify-center text-center gap-1 transition-colors bg-white/10 px-2 py-1.5 rounded-xl border border-white/20 leading-tight h-full w-full"
-                        >
-                          <MapPinned size={10} className="shrink-0"/> 
-                          <span className="line-clamp-2">{trip.originTerminal.name}</span>
-                        </button>
-                      </div>
+                  <div className="mt-5 grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-xl border-2 border-ink bg-brand-50 p-4">
+                    <div>
+                      <p className="font-display text-2xl font-extrabold">{formatTime(trip.departureTime)}</p>
+                      <button onClick={(e) => handleOpenTerminalDetail(e, trip.originTerminal)} className="mt-0.5 inline-flex items-center gap-1 text-left text-xs font-bold hover:underline"><MapPinned size={12} className="shrink-0" /> {trip.originTerminal.name}</button>
                     </div>
-
-                    <div className="flex items-center px-1 bg-yellow-400 text-black shrink-0">
-                       <ChevronRight size={20} strokeWidth={4} />
+                    <div className="flex flex-col items-center text-[11px] font-bold text-zinc-600">
+                      <span className="flex items-center gap-1"><Clock size={12} /> {durationBetween(trip.departureTime, trip.arrivalTime)}</span>
+                      <span className="my-1 flex w-20 items-center gap-1 sm:w-28"><span className="h-0.5 flex-1 bg-ink" /><BusIcon size={16} /><span className="h-0.5 flex-1 bg-ink" /></span>
                     </div>
-
-                    {/* Kedatangan */}
-                    <div className="flex-1 p-3 md:p-4 text-center flex flex-col justify-center min-w-15">
-                      <p className="text-lg md:text-2xl font-black italic tracking-tighter leading-none mb-1">{formatTime(trip.arrivalTime)}</p>
-                      <p className="text-[9px] md:text-[10px] font-black uppercase text-yellow-400 leading-none mb-2">{trip.destinationTerminal.cityName}</p>
-                      <div className="min-h-[2.5rem] flex items-center justify-center">
-                        <button 
-                          onClick={(e) => handleOpenTerminalDetail(e, trip.destinationTerminal)}
-                          className="text-[7px] md:text-[8px] font-bold text-zinc-300 uppercase hover:text-white flex items-center justify-center text-center gap-1 transition-colors bg-white/10 px-2 py-1.5 rounded-xl border border-white/20 leading-tight h-full w-full"
-                        >
-                          <MapPinned size={10} className="shrink-0"/> 
-                          <span className="line-clamp-2">{trip.destinationTerminal.name}</span>
-                        </button>
-                      </div>
+                    <div className="text-right">
+                      <p className="font-display text-2xl font-extrabold">{formatTime(trip.arrivalTime)}</p>
+                      <button onClick={(e) => handleOpenTerminalDetail(e, trip.destinationTerminal)} className="mt-0.5 inline-flex items-center gap-1 text-right text-xs font-bold hover:underline"><MapPinned size={12} className="shrink-0" /> {trip.destinationTerminal.name}</button>
                     </div>
-
                   </div>
 
-                  <div className="w-full lg:w-auto text-right md:border-l-2 md:border-dashed md:border-zinc-200 md:pl-8">
-                     <p className="text-[9px] font-black text-zinc-400 uppercase tracking-widest">Per Kursi</p>
-                     <p className="text-xl md:text-4xl font-black text-green-600 tracking-tighter leading-none">{formatRupiah(trip.basePrice)}</p>
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap gap-1.5">
+                      {trip.bus.facilities?.slice(0, 4).map((f: any) => <span key={f.id} className="rounded-md border border-ink/30 bg-white px-2 py-0.5 text-[11px] font-bold text-ink/70">{f.name}</span>)}
+                      {(trip.bus.facilities?.length || 0) > 4 && <span className="px-1 py-0.5 text-[11px] font-bold text-zinc-500">+{trip.bus.facilities.length - 4}</span>}
+                    </div>
+                    <span className={`text-xs font-extrabold ${left <= 5 ? 'text-lava-600' : 'text-sea-700'}`}>{left <= 5 ? `Tinggal ${left} kursi!` : `${left} kursi tersedia`}</span>
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>
         </main>
-
-        {showMobileFilter && (
-          <div className="fixed inset-0 z-100 md:hidden">
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowMobileFilter(false)}></div>
-            <div className="absolute bottom-0 w-full bg-white border-t-4 border-black rounded-t-[40px] p-8 animate-in slide-in-from-bottom duration-300">
-              <div className="flex justify-between items-center mb-6">
-                <h3 className="font-black uppercase italic text-xl">Filter Waktu</h3>
-                <button onClick={() => setShowMobileFilter(false)} className="p-2 bg-zinc-100 rounded-full border-2 border-black"><X size={20}/></button>
-              </div>
-              <div className="space-y-4">
-                {['Pagi', 'Siang', 'Malam'].map(cat => (
-                  <label key={cat} className="flex items-center justify-between p-5 bg-zinc-50 border-2 border-black rounded-2xl">
-                    <span className="font-black uppercase text-sm">{cat}</span>
-                    <input type="checkbox" checked={timeFilters.includes(cat)} onChange={() => setTimeFilters(prev => prev.includes(cat) ? prev.filter(c => c !== cat) : [...prev, cat])} className="w-6 h-6 border-2 border-black rounded-md accent-black" />
-                  </label>
-                ))}
-              </div>
-              <button onClick={() => setShowMobileFilter(false)} className="w-full mt-8 bg-black text-white py-5 rounded-2xl font-black uppercase italic shadow-[6px_6px_0px_0px_rgba(250,204,21,1)]">Terapkan</button>
-            </div>
-          </div>
-        )}
       </div>
+
+      {showMobileFilter && (
+        <div className="fixed inset-0 z-[100] md:hidden" role="dialog" aria-modal="true" aria-label="Filter">
+          <div className="absolute inset-0 bg-ink/60 backdrop-blur-sm" onClick={() => setShowMobileFilter(false)} />
+          <div className="absolute bottom-0 max-h-[85vh] w-full space-y-6 overflow-y-auto rounded-t-[28px] border-t-2 border-ink bg-white p-6">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-xl font-extrabold">Filter</h2>
+              <button onClick={() => setShowMobileFilter(false)} aria-label="Tutup filter" className="btn-light btn-sm h-9 w-9 !p-0"><X size={18} /></button>
+            </div>
+            <FilterGroup title="Waktu berangkat" options={['Pagi', 'Siang', 'Malam']} hints={{ Pagi: '< 12.00', Siang: '12.00 - 18.00', Malam: '≥ 18.00' }} value={timeFilters} onToggle={(v) => toggle(timeFilters, setTimeFilters, v)} />
+            {busTypes.length > 1 && <FilterGroup title="Kelas bus" options={busTypes} value={typeFilters} onToggle={(v) => toggle(typeFilters, setTypeFilters, v)} />}
+            <button onClick={() => setShowMobileFilter(false)} className="btn-dark w-full">Tampilkan {filteredTrips.length} hasil</button>
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+function FilterGroup({ title, options, value, onToggle, hints }: { title: string; options: string[]; value: string[]; onToggle: (v: string) => void; hints?: Record<string, string> }) {
+  return (
+    <fieldset>
+      <legend className="mb-3 text-[11px] font-extrabold tracking-widest text-zinc-500 uppercase">{title}</legend>
+      <div className="space-y-2.5">
+        {options.map((o) => (
+          <label key={o} className="flex cursor-pointer items-center gap-3 text-sm font-bold">
+            <input type="checkbox" checked={value.includes(o)} onChange={() => onToggle(o)} className="h-5 w-5 rounded-md border-2 border-ink accent-ink" />
+            <span>{o}</span>
+            {hints?.[o] && <span className="ml-auto text-[11px] font-semibold text-zinc-500">{hints[o]}</span>}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

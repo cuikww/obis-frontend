@@ -5,6 +5,7 @@ import { reportApi } from '@/features/admin-po/services/reportApi';
 import { Calendar, Loader2 } from 'lucide-react';
 import { format, parseISO } from 'date-fns'; 
 import { id } from 'date-fns/locale';
+import { formatRupiahCompact } from '@/lib/format';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer 
 } from 'recharts';
@@ -154,7 +155,7 @@ export default function PODashboard() {
                       dy={10}
                     />
                     <YAxis 
-                      tickFormatter={(val) => `Rp${val / 1000}k`} 
+                      tickFormatter={(val) => formatRupiahCompact(Number(val))} 
                       tick={{ fontSize: 10, fontWeight: 'bold', fill: '#71717a' }} 
                       axisLine={false} 
                       tickLine={false} 

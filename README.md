@@ -1,36 +1,32 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LaloBus — Frontend
 
-## Getting Started
+Antarmuka web **LaloBus**, platform pemesanan tiket bus antarkota rute Lombok – Bali – Jawa Timur (nama internal proyek: OBIS). Live di **https://lalobus.online**.
 
-First, run the development server:
+## Fitur
+- Pencarian jadwal (rute, tanggal, penumpang) dengan filter waktu & kelas bus, urutan harga/rating
+- Pilih kursi, kode promo, pembayaran Midtrans, e-tiket, riwayat, refund, keluhan
+- Dashboard **Admin PO** (armada, jadwal, tiket, promo, keuangan, penarikan dana) dan **Super Admin** (PO, aset, transaksi, keluhan)
+- Desain neo-brutalist kuning/hitam, responsif, aksesibel (skip link, fokus terlihat, reduced-motion)
 
+## Stack
+Next.js 16 (App Router, standalone) · React 19 · Tailwind CSS v4 · Zustand · Recharts · Supabase Storage
+
+## Menjalankan lokal
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local   # isi NEXT_PUBLIC_API_URL, NEXT_PUBLIC_SUPABASE_*
+npm install
+npm run dev                  # http://localhost:3000
 ```
+Backend: lihat repo `obis-backend` (default `http://localhost:8080/api`).
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Akun demo (setelah seed backend)
+| Peran | Email | Kata sandi |
+|---|---|---|
+| Super admin | superadmin@lalobus.online | sesuai `SUPER_ADMIN_PASSWORD` / `LaloBus#2026` |
+| Admin PO | admin.lalotrans@example.com | `LaloBus#2026` |
+| Pelanggan | putu.ayu.lestari@example.com | `LaloBus#2026` |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Semua data demo fiktif.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Deploy
+Image `linux/arm64` dibangun di GitHub Actions (`.github/workflows/cd.yml`), dikirim ke GHCR, lalu dijalankan di VM bersama lewat Caddy. Rinciannya ada di `obis-backend/deploy/DEPLOY.md`.

@@ -9,6 +9,7 @@ import {
   User, Mail, Phone, ArrowDown, ChevronLeft, MapPin, MapPinned, Navigation, X
 } from 'lucide-react';
 import AlertModal from '@/components/ui/AlertModal';
+import { notify } from '@/lib/notify';
 
 // --- KOMPONEN MODAL PEMILIH LOKASI ---
 function LocationPickerModal({ 
@@ -36,7 +37,7 @@ function LocationPickerModal({
     fetch('https://www.emsifa.com/api-wilayah-indonesia/api/provinces.json')
       .then(res => res.json())
       .then(data => setProvinces(data))
-      .catch(() => alert('Gagal memuat provinsi'))
+      .catch(() => notify('Gagal memuat provinsi', 'error'))
       .finally(() => setLoadingObj(p => ({ ...p, prov: false })));
   }, [isOpen]);
 
@@ -78,7 +79,7 @@ function LocationPickerModal({
 
   const handleSave = () => {
     if (!selProv || !selReg || !selDist || !selVill || !detailText) {
-      alert("Harap lengkapi semua tingkat wilayah dan detail lokasi!");
+      notify("Harap lengkapi semua tingkat wilayah dan detail lokasi!", 'error');
       return;
     }
     // PARSING MENJADI 1 STRING GABUNGAN

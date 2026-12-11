@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Camera, Trash2, Loader2, Image as ImageIcon } from 'lucide-react';
 import ImageCropperModal from './ImageCropperModal';
+import { notify } from '@/lib/notify';
 
 // Helper untuk memproses hasil crop menjadi file
 const getCroppedImg = (imageSrc: string, pixelCrop: any): Promise<Blob> => {
@@ -53,7 +54,7 @@ export default function BusImageManager({ images, onAdd, onRemove }: any) {
       const { data } = supabase.storage.from('bus-images').getPublicUrl(fileName);
       await onAdd({ url: data.publicUrl, type: uploadingType });
     } catch (err) {
-      alert("Gagal unggah gambar.");
+      notify("Gagal unggah gambar.", 'error');
     } finally {
       setTempImage(null);
       setUploadingType(null);
